@@ -131,7 +131,9 @@ fun Modifier.press(label: String? = null, enabled: Boolean = true, role: Role = 
     val pressed by source.collectIsPressedAsState()
     val size by animateFloatAsState(if (pressed && !LocalCalm.current) 0.955f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "press")
     return this.graphicsLayer { scaleX = size; scaleY = size; alpha = if (enabled) 1f else 0.45f }
-        .clickable(source, null, enabled, label, role, onClick)
+        .clickable(source, null, enabled, null, role, onClick)
+        // A button that is only a drawing is read out by its label.
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
 }
 
 @Composable

@@ -29,7 +29,9 @@ class ShotsTest {
                 store = store.askAbout(store.payments.last().id, now)
             }
         }
-        val m = modelOf(store)
+        val device = FakeDevice()
+        if (System.getProperty("store") == "rich") { store = Rich.store; device.tiles = Rich::tile }
+        val m = modelOf(store, device)
         // Some screens have an animation that never ends, so the clock is moved by hand.
         compose.mainClock.autoAdvance = false
         compose.show(m)
@@ -42,6 +44,10 @@ class ShotsTest {
                     "cat" -> m.show(Panel.Cat(m.month.categories.first().category))
                     "add" -> m.show(Panel.Add)
                     "map" -> m.map = MapAt(null, false)
+                    "map-place" -> m.map = MapAt(m.store.places.first { it.name == "Home" }.id, true)
+                    "place" -> m.show(Panel.PlaceAt(m.store.places.first { it.name == "Home" }.id))
+                    "by-place" -> { m.byPlace = true; m.go(Tab.SPENDING) }
+                    "month-end" -> m.open(name, "2026-12")
                     "bill", "edit-bill" -> m.open(name, m.store.bills.first { it.name == "Electricity" }.id.toString())
                     "festival" -> m.open(name, m.store.festivals.first { it.name == "Ugadi" }.id.toString())
                     "account" -> m.open(name, m.store.accounts.first().id.toString())

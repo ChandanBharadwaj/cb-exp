@@ -100,11 +100,11 @@ fun Store.applyImport(plan: ImportPlan, balances: Map<String, Balances>, now: Lo
         val out = row.flow == Flow.OUT
         s = s.rollMonth(row.date)
         val id = s.nextId
-        val category = if (row in plan.transfers) Category.TRANSFER else s.chooseCategory(row.description, out, row.paise, planIncomePaise = s.plan(row.date.ym)?.incomePaise ?: 0)
+        val category = if (row in plan.transfers) Category.TRANSFER else s.chooseCategory(sheetPayee(row.description), out, row.paise, planIncomePaise = s.plan(row.date.ym)?.incomePaise ?: 0)
         s = s.addPayment(
             Payment(
                 id = 0, at = row.date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), day = row.date.toEpochDay(), paise = row.paise, out = out,
-                rawPayee = row.description, payeeKey = payeeKey(row.description), payee = row.description.trim(), category = category,
+                rawPayee = row.description, payeeKey = payeeKey(sheetPayee(row.description)), payee = sheetPayee(row.description), category = category,
                 accountId = accountId(row.account), origin = Origin.SHEET, online = isOnlinePayee(row.description),
             ),
         ).askAbout(id, now)
@@ -144,6 +144,19 @@ fun Store.exportXlsx(withPlaces: Boolean): ByteArray {
         ) + if (withPlaces) listOf(Cell.Text(place(p.placeId)?.shown ?: "")) else emptyList()
     }
     return writeXlsx(header, rows)
+}
+
+private val upiCodes = setOf("UPI", "DR", "CR", "P2M", "P2A", "P2P", "PAYMENT", "COLLECT", "PAY", "IMPS", "NEFT")
+
+/**
+ * The payee in a statement line. A UPI line such as "UPI/ZEPTO/636500000004" names the payee among codes, so the name is
+ * picked out and matches what the alert for the same payee was called. Any other line is kept whole.
+ */
+fun sheetPayee(description: String): String {
+    val text = description.trim()
+    if (!text.startsWith("UPI", ignoreCase = true)) return text
+    val name = text.split('/', '-', ':').map { it.trim() }.firstOrNull { part -> part.count { it.isLetter() } >= 2 && part.uppercase() !in upiCodes && '@' !in part } ?: return text
+    return if (name == name.uppercase()) name.lowercase().split(' ').filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::titlecase) } else name
 }
 
 /** Three rows that show the owner how to lay the sheet out. Rows that start with EXAMPLE are skipped on import. */
