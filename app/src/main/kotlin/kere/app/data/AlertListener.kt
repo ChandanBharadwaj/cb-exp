@@ -77,5 +77,7 @@ object Heartbeat {
         prefs(context).edit().putLong(KEY, at).apply()
     }
 
+    fun clear(context: android.content.Context) { last = 0; prefs(context).edit().clear().apply() }
+
     fun lastAt(context: android.content.Context): Long? = maxOf(last, prefs(context).getLong(KEY, 0)).takeIf { it > 0 }
 }

@@ -33,6 +33,8 @@ class FakeDevice(var time: Long = Sample.millis(Sample.today)) : Device {
     override fun canLock() = true
     override fun unlock(done: (Boolean) -> Unit) = done(true)
     override fun hideInRecents(hide: Boolean) = Unit
+    var forgot = mutableListOf<Boolean>()
+    override fun forget(everything: Boolean) { forgot += everything }
     /** What the map service would send. Nothing, unless a test gives pictures. */
     var tiles: ((String) -> ByteArray?)? = null
     override fun tile(url: String): ByteArray? = tiles?.invoke(url)

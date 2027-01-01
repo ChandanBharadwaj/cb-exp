@@ -56,6 +56,11 @@ kotlin {
     jvmToolchain(21)
 }
 
+// A release signed with this computer's debug key works, but no other computer can build an update for it.
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    doFirst { if (signing.isEmpty()) logger.warn("Kere: no signing/keystore.properties, so this release is signed with the debug key. See README, Signing.") }
+}
+
 dependencies {
     implementation(project(":money"))
     implementation(project(":capture"))

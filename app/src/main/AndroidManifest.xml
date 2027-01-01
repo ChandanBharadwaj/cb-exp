@@ -14,9 +14,12 @@
     <application
         android:name="kere.app.KereApplication"
         android:allowBackup="false"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/no_backup"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network"
+        android:usesCleartextTraffic="false"
         android:supportsRtl="false"
         android:theme="@style/Theme.Kere">
         <activity

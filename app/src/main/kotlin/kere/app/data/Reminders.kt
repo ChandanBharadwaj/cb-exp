@@ -61,10 +61,13 @@ object Reminders {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!manager.areNotificationsEnabled()) return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         for ((id, text) in reminders) {
+            // A reminder never holds an amount. On a lock screen set to hide private things, it does not name the bill either.
+            val hidden = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_art).setContentTitle("Kere").setContentText("A reminder").build()
             val n = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_launcher_art).setContentTitle("Kere").setContentText(text)
-                .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
+                .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).build()
             manager.notify(id, n)
         }
     }

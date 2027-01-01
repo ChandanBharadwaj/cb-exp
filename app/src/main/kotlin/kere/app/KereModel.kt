@@ -83,6 +83,8 @@ interface Device {
     fun hideInRecents(hide: Boolean)
     /** One map picture, or null without a connection. Called off the main thread. */
     fun tile(url: String): ByteArray?
+    /** Removes what the phone keeps outside the record: saved map pictures, and with [everything] also reminders on screen and the time of the last notification. */
+    fun forget(everything: Boolean)
 }
 
 /** The steps of one sheet upload, kept while the owner moves between its pages. */
@@ -129,6 +131,7 @@ class KereModel(val repo: Repo, val device: Device) : ViewModel() {
     init {
         viewModelScope.launch { repo.flow.collect { store = it } }
         if (!store.settings.setupDone) pages += Page("welcome")
+        if (repo.damaged) toast = Toast("Kere could not read its saved data, so it started empty. The old file is kept. A backup can be restored in Settings.", null, null)
     }
 
     /** Called whenever the app comes to the front: a new day or month may have begun. */
@@ -143,6 +146,14 @@ class KereModel(val repo: Repo, val device: Device) : ViewModel() {
     fun edit(change: Store.() -> Store) {
         repo.update { it.change() }
         store = repo.store
+    }
+
+    /** Removes everything Kere holds on this phone. */
+    fun wipe() {
+        repo.wipe()
+        store = repo.store
+        toast = null
+        device.forget(everything = true)
     }
 
     /** Changes the data and says so, with Undo. */

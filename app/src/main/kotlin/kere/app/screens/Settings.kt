@@ -98,6 +98,7 @@ import kere.money.addAccount
 import kere.money.count
 import kere.money.describe
 import kere.money.forgetAllPlaces
+import kere.money.tileAddressOk
 import kere.money.freshStore
 import kere.money.nameIsSafe
 import kere.money.readBackup
@@ -488,13 +489,10 @@ private fun SavedPlaces(m: KereModel) {
         }
     }
     Hint("Two places with the same name become one.")
-    LinkButton("Delete all saved places", bad = true) { m.change("All saved places deleted") { forgetAllPlaces() } }
+    LinkButton("Delete all saved places", bad = true) { m.change("All saved places deleted") { forgetAllPlaces() }; m.device.forget(everything = false) }
 }
 
 private fun placeLine(place: Place): String = if (place.name.isNotBlank() && place.area.isNotBlank()) "Near ${place.area}" else ""
-
-/** Whether a map address can be used: https, with the three markers Kere fills in. */
-private fun tilesOk(url: String): Boolean = url.startsWith("https://") && listOf("{z}", "{x}", "{y}").all { it in url }
 
 @Composable
 private fun MapAddress(m: KereModel) {
@@ -503,10 +501,10 @@ private fun MapAddress(m: KereModel) {
     var problem by rememberSaveable { mutableStateOf("") }
     PlainField(url, "https://", Modifier.fillMaxWidth(), label = "Address of the map pictures", max = 400, keyboard = KeyboardType.Uri, oneLine = false) { url = it.trim(); problem = "" }
     Gap(6.dp)
-    Hint("Kere fetches the map from this address and fills in {z}, {x} and {y}. A map service that needs a key can be used by putting the key in the address. The service sees which area you look at, and nothing else.")
+    Hint("Kere fetches the map from this address and fills in {z}, {x} and {y}. A map service that needs a key can be used by putting the key in the address. The service sees which area you look at, and nothing else. The address stays on this phone and is left out of backups.")
     if (problem.isNotEmpty()) ProblemText(problem)
     if (url != saved) LinkButton("Save this address") {
-        if (tilesOk(url)) m.change("Map address saved") { withSettings { copy(tileUrl = url) } }
+        if (tileAddressOk(url)) m.change("Map address saved") { withSettings { copy(tileUrl = url) } }
         else problem = "That address was not saved. It must start with https:// and hold {z}, {x} and {y}."
     }
     if (saved != Settings.DEFAULT_TILES) LinkButton("Use the standard map") { m.change("Using the standard map") { withSettings { copy(tileUrl = Settings.DEFAULT_TILES) } } }
@@ -604,12 +602,12 @@ private fun PrivacyPage(m: KereModel) {
     val s = m.store.settings
     PageFrame(m, "Privacy and lock") {
         if (m.device.canLock()) Toggle("Lock Kere", s.lock, "Opens with your fingerprint, face or phone PIN.") { want ->
-            m.device.unlock { ok -> if (ok) m.edit { withSettings { copy(lock = want) } } else m.say("The lock was not changed, because the phone could not check it is you.") }
+            m.device.unlock { ok -> if (ok) { m.edit { withSettings { copy(lock = want) } }; m.device.hideInRecents(m.store.settings.hideInRecents) } else m.say("The lock was not changed, because the phone could not check it is you.") }
         } else {
             T("Lock Kere", Type.label, Modifier.padding(top = 12.dp))
             Hint("This phone has no screen lock. Set a PIN, fingerprint or face in Android’s settings first.")
         }
-        Toggle("Hide Kere in recent apps", s.hideInRecents, "Other people cannot see your numbers when you switch apps.") { hide ->
+        Toggle("Hide Kere in recent apps", s.hideInRecents, if (s.lock) "Always hidden while the lock is on. Screenshots are blocked too." else "Other people cannot see your numbers when you switch apps. Screenshots are blocked too.") { hide ->
             m.edit { withSettings { copy(hideInRecents = hide) } }
             m.device.hideInRecents(hide)
         }
@@ -624,6 +622,7 @@ private fun PrivacyPage(m: KereModel) {
         T("Nothing else.", Type.label)
         H2("What never leaves")
         Hint("Amounts, payees, accounts and alerts. There are no ads and no tracking. Android’s cloud backup is off for Kere.")
+        Hint("On this phone they are kept in one file, locked with a key that only this phone holds. A backup you save is not locked.")
     }
 }
 
@@ -683,7 +682,9 @@ private fun RestorePage(m: KereModel) {
     val ok = found as? Restored.Ok
     PageFrame(m, "Restore a backup", fileName, foot = {
         if (ok != null) MainButton("Replace with this backup", danger = true) {
-            m.change("Backup restored") { ok.store.rollMonth(m.today) }
+            // The map address is this phone's own setting and is never taken from a file.
+            val address = m.store.settings.tileUrl
+            m.change("Backup restored") { ok.store.copy(settings = ok.store.settings.copy(tileUrl = address)).rollMonth(m.today) }
             m.device.hideInRecents(m.store.settings.hideInRecents)
             m.closePages()
             if (!m.store.settings.setupDone) m.open("welcome")
@@ -750,7 +751,8 @@ private fun DeletePage(m: KereModel) {
     var typed by rememberSaveable { mutableStateOf("") }
     PageFrame(m, "Delete everything", foot = {
         MainButton("Delete everything", enabled = typed == "DELETE", danger = true) {
-            m.edit { freshStore() }
+            // Nothing is left behind: not a file put aside, a saved map picture, or a reminder on the screen.
+            m.wipe()
             m.device.hideInRecents(m.store.settings.hideInRecents)
             m.say("Everything was deleted from this phone.")
             m.closePages()

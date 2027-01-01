@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only encrypted connections, and only certificates the phone's maker trusts. A certificate the owner or anyone
+     else has added to the phone is not trusted, so a proxy cannot read what Kere fetches. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

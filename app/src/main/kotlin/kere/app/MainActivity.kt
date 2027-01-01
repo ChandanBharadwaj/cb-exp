@@ -28,7 +28,6 @@ import kere.app.data.AlertListener
 import kere.app.data.Places
 import kere.app.ui.KereApp
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URL
 import java.time.ZoneId
 
@@ -50,7 +49,7 @@ class MainActivity : ComponentActivity() {
         onPicked = null
         if (uri == null) return@registerForActivityResult done("", null)
         // Anything above 10 MB is refused by the reader, so there is no need to hold more than that.
-        val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readNBytes(10 * 1024 * 1024 + 1) } }.getOrNull()
+        val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readUpTo(10 * 1024 * 1024 + 1) } }.getOrNull()
         done(nameOf(uri), bytes)
     }
     private val saver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -140,8 +139,9 @@ class MainActivity : ComponentActivity() {
     }
 
     fun openMaps(lat: Double, lon: Double, label: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})")))
-    fun buzz() { window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+    fun buzz() { window.decorView.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
 
+    @android.annotation.SuppressLint("InlinedApi") // Only used on Android 11 and later, below.
     private val lockKinds = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
     fun canLock(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
 
@@ -157,8 +157,21 @@ class MainActivity : ComponentActivity() {
     }
 
     fun hideInRecents(hide: Boolean) {
-        if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // A locked app is never shown in recent apps or in a screenshot, whatever the other switch says.
+        if (hide || repo.store.settings.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
+}
+
+/** Reads at most [limit] bytes and stops. Written out because the system's own call for this needs Android 13. */
+internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    while (out.size() < limit) {
+        val n = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buffer, 0, n)
+    }
+    return out.toByteArray()
 }
 
 /**
@@ -190,15 +203,25 @@ class AppDevice(private val app: KereApplication) : Device {
     override fun unlock(done: (Boolean) -> Unit) { host?.unlock(done) ?: done(false) }
     override fun hideInRecents(hide: Boolean) { host?.hideInRecents(hide) }
 
+    override fun forget(everything: Boolean) {
+        tiles.listFiles()?.forEach { it.delete() }
+        if (everything) {
+            app.getSystemService(android.app.NotificationManager::class.java)?.cancelAll()
+            kere.app.data.Heartbeat.clear(app)
+        }
+    }
+
     /** Map pictures are kept on the phone for 30 days, so a map seen once opens again without a connection. */
     override fun tile(url: String): ByteArray? {
         val file = File(tiles, Integer.toHexString(url.hashCode()) + "-" + url.length)
         if (file.exists() && System.currentTimeMillis() - file.lastModified() < 30L * 86_400_000) return runCatching { file.readBytes() }.getOrNull()
+        // Only an encrypted connection is ever used, whatever address was saved.
+        if (!url.startsWith("https://")) return null
         val bytes = runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
+            val c = URL(url).openConnection() as javax.net.ssl.HttpsURLConnection
             c.connectTimeout = 8000; c.readTimeout = 8000
             c.setRequestProperty("User-Agent", "Kere/1.0 (Android; personal money app)")
-            try { if (c.responseCode == 200) c.inputStream.use { it.readNBytes(2 * 1024 * 1024) } else null } finally { c.disconnect() }
+            try { if (c.responseCode == 200) c.inputStream.use { it.readUpTo(2 * 1024 * 1024) } else null } finally { c.disconnect() }
         }.getOrNull()
         if (bytes != null) runCatching { file.writeBytes(bytes) }
         return bytes ?: runCatching { file.takeIf { it.exists() }?.readBytes() }.getOrNull()

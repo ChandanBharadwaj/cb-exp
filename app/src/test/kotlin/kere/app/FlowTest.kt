@@ -159,6 +159,21 @@ class FlowTest {
         assertEquals(16_700_00, m.store.monthState(Sample.today).roomPaise)
     }
 
+    @Test fun aBackupNeverCarriesOrSetsTheMapAddress() {
+        val device = FakeDevice()
+        val own = "https://maps.example/{z}/{x}/{y}.png?key=SECRET"
+        val m = modelOf(Sample.store.copy(settings = Sample.store.settings.copy(tileUrl = own)), device); start(m)
+        compose.runOnUiThread { m.open("backup") }; settle()
+        tap("Save a backup")
+        val file = device.saved.single()
+        assertFalse("A key in the map address stays on the phone", file.second.decodeToString().contains("SECRET"))
+        // A file from somewhere else cannot point the map at another server.
+        device.picked = file.first to file.second.decodeToString().replace("tile.openstreetmap.org", "tiles.elsewhere.example").encodeToByteArray()
+        compose.runOnUiThread { m.closePages(); m.open("restore") }; settle()
+        tap("Choose a file"); tap("Replace with this backup")
+        assertEquals(own, m.store.settings.tileUrl)
+    }
+
     @Test fun deleteEverything() {
         val m = modelOf(Sample.store); start(m)
         compose.runOnUiThread { m.open("delete") }; settle()
@@ -167,6 +182,7 @@ class FlowTest {
         assertEquals(0, m.store.payments.size); assertEquals(0, m.store.bills.size)
         assertFalse(m.store.settings.setupDone)
         assertEquals("welcome", m.pages.last().id)
+        assertEquals("Saved map pictures and reminders go too", listOf(true), (m.device as FakeDevice).forgot)
     }
 
     @Test fun moveFestivalDate() {
