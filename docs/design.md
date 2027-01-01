@@ -11,9 +11,11 @@ specification still stand. The screens are listed in [screens.md](screens.md).
 - Each category has one colour everywhere, always beside its name.
 - About a third of the feel is movement: buttons dip and spring back, the dark panel rises, the swell in the
   bottom bar flows between tabs, map pins drop, and the month-end drops land one by one. The rest is plain lists.
-- Buttons are made to be pushed. The main one stands a little off the page, sinks and spreads under the finger,
-  and ink blooms from where it was touched. One that moves on carries an arrow that leans forward. The second
-  choice is the same shape, lying flat. Every other press in the app shows the same bloom of ink (`ui/Kit.kt`).
+- Buttons are Kere's own, drawn as ink and not taken from a kit (`ui/Kit.kt`, `inkBody`). The main one is ink
+  poured by hand, its edge a little uneven. Pressed, the edge moves like a liquid, ink blooms from the finger, and
+  on a button that moves on, a drop in the "go" blue is squeezed out past its end. The second choice is the same
+  outline drawn with a pen. Two other makes, `BLOT` and `SWELL`, are kept in `ButtonLook` for comparison;
+  `LocalButtonLook` chooses, and `POUR` is in use. Every other press in the app shows the same bloom of ink.
 - The lock screen is there at once and lifts away when it opens. A wrong password shakes the field.
 - All movement stops when the phone's animations are off, or when "Less movement" is on in Settings.
 - The app has one palette and does not follow the phone's dark mode.

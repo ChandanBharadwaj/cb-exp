@@ -59,28 +59,43 @@ class KitShotTest {
         compose.shot("kit-dark")
     }
 
-    /** The buttons by themselves, at rest and held down. Run with -Dshots=buttons. */
+    /** The three ways the buttons can be made, side by side, at rest and held down. Run with -Dshots=buttons. */
     @Test fun buttons() {
         if ("buttons" !in System.getProperty("shots").orEmpty()) return
+        var look by androidx.compose.runtime.mutableStateOf(kere.app.ui.ButtonLook.POUR)
         compose.setContent {
-            val all = @androidx.compose.runtime.Composable { dark: Boolean ->
-                Column(Modifier.background(if (dark) Ink.ink else Ink.paper).padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    MainButton(if (dark) "Continue " else "Continue") {}
-                    MainButton(if (dark) "Add ₹250 " else "Add ₹250") {}
-                    MainButton("Delete everything", danger = true) {}
-                    MainButton("Unlock", enabled = false) {}
-                    QuietButton(if (dark) "Not now " else "Not now") {}
-                    ItemRow("Electricity", "22 Jan, in 3 days", "₹2,300", trailing = { SideButton("Mark paid") {} })
-                    ItemRow("Ramesh Kirana", "Groceries, Home", "₹720", dot = Category.GROCERIES.colour(), onClick = {})
-                    LinkButton("See all payments") {}
+            androidx.compose.runtime.CompositionLocalProvider(kere.app.ui.LocalButtonLook provides look) {
+                val all = @androidx.compose.runtime.Composable { dark: Boolean ->
+                    Column(Modifier.background(if (dark) Ink.ink else Ink.paper).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                        MainButton("Continue") {}
+                        MainButton("Continue") {}
+                        MainButton("Add ₹250") {}
+                        MainButton("Add ₹250") {}
+                        MainButton("Delete everything", danger = true) {}
+                        MainButton("Unlock", enabled = false) {}
+                        QuietButton("Not now") {}
+                        ItemRow("Electricity", "22 Jan, in 3 days", "₹2,300", trailing = { SideButton("Mark paid") {} })
+                    }
                 }
+                Column { all(false); OnInk { all(true) } }
             }
-            Column { all(false); OnInk { all(true) } }
         }
-        compose.shot("buttons")
-        compose.mainClock.autoAdvance = false
-        fun hold(text: String, x: Float) = compose.onNode(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction()).performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * 0.5f)) }
-        hold("Continue", 0.3f); compose.mainClock.advanceTimeBy(200); compose.shot("buttons-held-1")
-        compose.mainClock.autoAdvance = true; compose.waitForIdle()
+        for (each in kere.app.ui.ButtonLook.entries) {
+            look = each
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            // The second of each pair is held down, so the picture shows both states.
+            val go = compose.onAllNodes(androidx.compose.ui.test.hasText("Continue") and androidx.compose.ui.test.hasClickAction())
+            val add = compose.onAllNodes(androidx.compose.ui.test.hasText("Add ₹250") and androidx.compose.ui.test.hasClickAction())
+            go[1].performTouchInput { down(1, androidx.compose.ui.geometry.Offset(width * 0.3f, height * 0.5f)) }
+            add[1].performTouchInput { down(2, androidx.compose.ui.geometry.Offset(width * 0.7f, height * 0.5f)) }
+            go[3].performTouchInput { down(3, androidx.compose.ui.geometry.Offset(width * 0.3f, height * 0.5f)) }
+            add[3].performTouchInput { down(4, androidx.compose.ui.geometry.Offset(width * 0.7f, height * 0.5f)) }
+            compose.mainClock.advanceTimeBy(220)
+            compose.shot("buttons-" + each.name.lowercase())
+            go[1].performTouchInput { up(1) }; add[1].performTouchInput { up(2) }; go[3].performTouchInput { up(3) }; add[3].performTouchInput { up(4) }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+        }
     }
 }

@@ -64,6 +64,8 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -97,11 +99,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kere.money.grouped
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.sin
 import kotlin.math.max
 
 /** True inside the dark panels, so the same parts pick colours that can be read there. */
@@ -214,6 +222,8 @@ fun Modifier.press(
     return this.graphicsLayer {
         if (squash) { scaleX = 1f + 0.012f * dip; scaleY = 1f - 0.07f * dip } else { scaleX = 1f - 0.045f * dip; scaleY = scaleX }
         alpha = if (enabled) 1f else 0.45f
+        // A button drawn as ink can reach a little past its own edges. Fading it must not cut that off.
+        compositingStrategy = CompositingStrategy.ModulateAlpha
     }
         .clickable(presses, bloom, enabled, null, role, onClick)
         // A button that is only a drawing is read out by its label.
@@ -224,51 +234,146 @@ fun Modifier.press(
 private fun goesOn(text: String) = text.startsWith("Continue") || text.startsWith("Go to") || text.startsWith("Set up") || text == "Next"
 
 /**
- * The one main action of a screen. It stands a little off the page, sinks and spreads under the finger,
- * and ink blooms where it was touched. A button that moves on has an arrow that leans forward as it is pressed.
+ * How Kere's buttons are made. None is a stock shape: each is drawn as ink.
+ * POUR: ink poured by hand, its edge a little uneven, with a drop that is squeezed out when it is pressed.
+ * BLOT: ink pressed onto paper, with a rough edge and two flecks beside it that jump when it is pressed.
+ * SWELL: a bar of ink with the same swell as the bar at the bottom of the screen, which sinks when pressed.
+ */
+enum class ButtonLook { POUR, BLOT, SWELL }
+
+val LocalButtonLook = compositionLocalOf { ButtonLook.POUR }
+
+/** Walks once round a rounded bar, handing each point and the way out from the ink at that point. */
+private inline fun walkRound(w: Float, h: Float, r: Float, steps: Int, visit: (x: Float, y: Float, nx: Float, ny: Float, part: Float, top: Boolean) -> Unit) {
+    val across = (w - 2 * r).coerceAtLeast(0f)
+    val down = (h - 2 * r).coerceAtLeast(0f)
+    val bend = (PI / 2 * r).toFloat()
+    val whole = 2 * across + 2 * down + 4 * bend
+    for (i in 0 until steps) {
+        val part = i / steps.toFloat()
+        var s = whole * part
+        if (s < across) { visit(r + s, 0f, 0f, -1f, part, true); continue }
+        s -= across
+        if (s < bend) { val a = s / r; visit(w - r + sin(a) * r, r - cos(a) * r, sin(a), -cos(a), part, false); continue }
+        s -= bend
+        if (s < down) { visit(w, r + s, 1f, 0f, part, false); continue }
+        s -= down
+        if (s < bend) { val a = s / r; visit(w - r + cos(a) * r, h - r + sin(a) * r, cos(a), sin(a), part, false); continue }
+        s -= bend
+        if (s < across) { visit(w - r - s, h, 0f, 1f, part, false); continue }
+        s -= across
+        if (s < bend) { val a = s / r; visit(r - sin(a) * r, h - r + cos(a) * r, -sin(a), cos(a), part, false); continue }
+        s -= bend
+        if (s < down) { visit(0f, h - r - s, -1f, 0f, part, false); continue }
+        s -= down
+        val a = s / r
+        visit(r - cos(a) * r, r - sin(a) * r, -cos(a), -sin(a), part, false)
+    }
+}
+
+/**
+ * The outline of a button, as ink. [dp] is the size of one dp in pixels and [press] runs from 0 to 1 as the
+ * button is held down: the edge of the ink moves with it, the way the surface of a liquid does.
+ */
+private fun inkBody(size: Size, look: ButtonLook, dp: Float, press: Float, small: Boolean = false): Path {
+    val w = size.width
+    val h = size.height
+    val path = Path()
+    val turn = (2 * PI).toFloat()
+    val radius = if (look == ButtonLook.SWELL) minOf(h / 2, (if (small) 13f else 19f) * dp) else h / 2
+    val reach = (if (small) 0.55f else 1f) * dp
+    var first = true
+    walkRound(w, h, radius, if (small) 90 else 150) { x, y, nx, ny, part, top ->
+        val out = when (look) {
+            // Slow, shallow waves: a line no hand pours quite straight.
+            ButtonLook.POUR -> reach * (1.5f * sin(turn * 2 * part + 0.9f + press * 2.4f) + 0.9f * sin(turn * 3 * part + 2.3f - press * 3.3f))
+            // Shorter, rougher waves: ink that crept along the grain of the paper.
+            ButtonLook.BLOT -> reach * (1.9f * sin(turn * 3 * part + 0.4f + press * 2.8f) + 1.5f * sin(turn * 7 * part + 1.9f - press * 4.1f) + 0.8f * sin(turn * 13 * part + 4.2f + press * 5.5f))
+            // Flat all round, and a swell in the middle of the top edge.
+            ButtonLook.SWELL -> if (top && !small) { val from = (x - w / 2) / (44f * dp); 7.5f * dp * (1f - press) * exp(-from * from) } else 0f
+        }
+        val px = x + nx * out
+        val py = y + ny * out
+        if (first) { path.moveTo(px, py); first = false } else path.lineTo(px, py)
+    }
+    path.close()
+    return path
+}
+
+/** The same outline, at rest, as a shape: the bloom of a press is kept inside it. */
+private data class InkShape(val look: ButtonLook, val small: Boolean = false) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Generic(inkBody(size, look, density.density, 0f, small))
+}
+
+/** The arrow on a button that moves on. */
+private fun DrawScope.arrow(color: Color, centre: Offset, half: Float, width: Float) {
+    drawLine(color, Offset(centre.x - half, centre.y), Offset(centre.x + half, centre.y), width, StrokeCap.Round)
+    drawLine(color, Offset(centre.x + half * 0.2f, centre.y - half * 0.8f), Offset(centre.x + half, centre.y), width, StrokeCap.Round)
+    drawLine(color, Offset(centre.x + half * 0.2f, centre.y + half * 0.8f), Offset(centre.x + half, centre.y), width, StrokeCap.Round)
+}
+
+/**
+ * The one main action of a screen, drawn as ink and not as a stock shape. Pressed, it gives like something wet:
+ * the edge moves, ink blooms from the finger, and on a button that moves on, the drop at its end is squeezed out.
  */
 @Composable
 fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, arrow: Boolean = !danger && goesOn(text), onClick: () -> Unit) {
+    val look = LocalButtonLook.current
     val dark = LocalDark.current
     val calm = LocalCalm.current
     val presses = remember { MutableInteractionSource() }
     val pressed by presses.collectIsPressedAsState()
-    val sink by animateFloatAsState(if (pressed && !calm) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "sink")
+    val sink by animateFloatAsState(if (pressed && !calm) 1f else 0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium), label = "sink")
     val ground = when { danger -> Ink.warn; dark -> Color.White; else -> Ink.ink }
-    // Lit a little from above, so it reads as something to push and not as a bar.
-    val lit = when { danger -> Color(0xFFE64A2E); dark -> Color.White; else -> Color(0xFF2B2D3A) }
     val onIt = if (dark && !danger) Ink.ink else Color.White
+    val shape = remember(look) { InkShape(look) }
     Box(
         modifier.fillMaxWidth()
-            .graphicsLayer {
-                translationY = sink * 2.dp.toPx()
-                shadowElevation = if (enabled && !dark) (9f - 7f * sink).dp.toPx() else 0f
-                shape = Poured; clip = false
-                ambientShadowColor = Ink.ink; spotShadowColor = Ink.ink
-            }
-            .press(enabled = enabled, shape = Poured, wash = onIt.copy(alpha = if (onIt == Color.White) 0.16f else 0.1f), squash = true, source = presses, onClick = onClick)
-            .heightIn(min = 58.dp).background(Brush.verticalGradient(listOf(lit, ground)), Poured),
+            .press(enabled = enabled, shape = shape, wash = onIt.copy(alpha = if (onIt == Color.White) 0.16f else 0.1f), squash = true, source = presses, onClick = onClick)
+            .heightIn(min = 58.dp)
+            .drawBehind {
+                val dp = density
+                drawPath(inkBody(size, look, dp, sink), ground)
+                if (look == ButtonLook.BLOT) {
+                    // Two flecks that landed beside the blot. They jump away as it is pressed.
+                    drawCircle(ground, 3.1f * dp, Offset(size.width + (5f + 6f * sink) * dp, size.height * 0.27f - 3f * sink * dp))
+                    drawCircle(ground, 1.8f * dp, Offset(size.width + (1.5f + 9f * sink) * dp, size.height * 0.82f + 2f * sink * dp))
+                    drawCircle(ground, 2.2f * dp, Offset(-(3.5f + 5f * sink) * dp, size.height * 0.7f))
+                }
+                if (arrow) {
+                    val y = size.height / 2
+                    if (look == ButtonLook.POUR) {
+                        // A drop of the ink Kere uses for "go". Pressing squeezes it out past the end of the button.
+                        val r = 19f * dp
+                        val x = size.width - 10f * dp - r + sink * 10f * dp
+                        drawOval(Ink.go, Offset(x - r * (1f + 0.2f * sink), y - r * (1f - 0.07f * sink)), Size(2 * r * (1f + 0.2f * sink), 2 * r * (1f - 0.07f * sink)))
+                        arrow(Color.White, Offset(x + sink * 2f * dp, y), 7.5f * dp, 2.4f * dp)
+                    } else arrow(onIt, Offset(size.width - 30f * dp + sink * 6f * dp, y), 8f * dp, 2.5f * dp)
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, Modifier.padding(horizontal = if (arrow) 58.dp else 22.dp, vertical = 8.dp), style = Type.button.copy(color = onIt, textAlign = TextAlign.Center))
-        if (arrow) Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).size(40.dp).graphicsLayer { translationX = sink * 5.dp.toPx() }) {
-            drawCircle(onIt)
-            val w = 2.4.dp.toPx(); val y = size.height / 2
-            drawLine(ground, Offset(size.width * .3f, y), Offset(size.width * .7f, y), w, StrokeCap.Round)
-            drawLine(ground, Offset(size.width * .54f, size.height * .33f), Offset(size.width * .7f, y), w, StrokeCap.Round)
-            drawLine(ground, Offset(size.width * .54f, size.height * .67f), Offset(size.width * .7f, y), w, StrokeCap.Round)
-        }
     }
 }
 
-/** The small dark button at the end of a row, such as "Mark paid". */
+/** The small dark button at the end of a row, such as "Mark paid". It is made of the same ink as the large one. */
 @Composable
 fun SideButton(text: String, label: String = text, onClick: () -> Unit) {
+    val look = LocalButtonLook.current
     val dark = LocalDark.current
+    val calm = LocalCalm.current
     val presses = remember { MutableInteractionSource() }
+    val pressed by presses.collectIsPressedAsState()
+    val sink by animateFloatAsState(if (pressed && !calm) 1f else 0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium), label = "sink")
+    val ground = if (dark) Color.White else Ink.ink
+    val shape = remember(look) { InkShape(look, small = true) }
     Box(Modifier.press(label, wash = Color.Transparent, source = presses, onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
         BasicText(
-            text, Modifier.inkWash(presses, PouredSmall, if (dark) Ink.ink.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.2f)).background(if (dark) Color.White else Ink.ink, PouredSmall).padding(horizontal = 15.dp, vertical = 10.dp),
+            text,
+            Modifier.inkWash(presses, shape, if (dark) Ink.ink.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.2f))
+                .drawBehind { drawPath(inkBody(size, look, density, sink, small = true), ground) }
+                .padding(horizontal = 15.dp, vertical = 10.dp),
             Type.label.copy(color = if (dark) Ink.ink else Color.White), maxLines = 1,
         )
     }
@@ -281,12 +386,30 @@ fun LinkButton(text: String, modifier: Modifier = Modifier, bad: Boolean = false
     }
 }
 
-/** The second choice under a main button, such as "Skip": the same shape, lying flat on the page. */
+/**
+ * The second choice under a main button, such as "Skip". It is the same ink, used more lightly:
+ * an outline drawn with a pen for POUR, and a pale wash for the others.
+ */
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().press(shape = Poured, squash = true, onClick = onClick).heightIn(min = 52.dp).background(wellOnGround(), Poured).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-        T(text, Type.link, color = onGround(), align = TextAlign.Center)
-    }
+    val look = LocalButtonLook.current
+    val calm = LocalCalm.current
+    val presses = remember { MutableInteractionSource() }
+    val pressed by presses.collectIsPressedAsState()
+    val sink by animateFloatAsState(if (pressed && !calm) 1f else 0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium), label = "sink")
+    val line = onGround()
+    val pale = wellOnGround()
+    val shape = remember(look) { InkShape(look) }
+    Box(
+        Modifier.fillMaxWidth().press(shape = shape, squash = true, source = presses, onClick = onClick).heightIn(min = 52.dp)
+            .drawBehind {
+                val body = inkBody(size, if (look == ButtonLook.SWELL) ButtonLook.SWELL else look, density, sink, small = look == ButtonLook.SWELL)
+                if (look == ButtonLook.POUR) drawPath(body, line, style = Stroke(2.1f * density, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                else drawPath(body, pale)
+            }
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) { T(text, Type.link, color = line, align = TextAlign.Center) }
 }
 
 /** An ink blot in a category's colour. [scale] lets a list show size by amount. */
