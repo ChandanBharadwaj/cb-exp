@@ -63,3 +63,5 @@ Only two things, and never anything about money:
 
 - A position, sent to the phone's own map service to find the name of an area, if "Save where I pay" is on.
 - The area of the map on screen, sent to the map service whose address is in Settings, Places.
+
+How the data is protected on the phone, and what a security review changed, is in `docs/security.md`.

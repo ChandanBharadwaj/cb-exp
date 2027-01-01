@@ -45,7 +45,10 @@ so backup and restore need no second code path; and a value that is replaced who
 The cost: every save writes the whole file, and there are no queries. If the file ever grows past a few megabytes,
 move to SQLite behind `Repo` without touching the screens. The file carries a `formatVersion` for that day.
 
-If the file cannot be read at start, it is copied aside as `kere-unreadable-<time>.json` and never deleted.
+The file is locked with a key that Android Keystore holds (`data/Seal.kt`); see `docs/security.md`.
+
+If the file cannot be read at start, it is copied aside as `kere-unreadable-<time>.json`. Kere takes the record
+back from that copy by itself once it can be opened. Only "Delete everything" removes it.
 
 ## Alerts
 
@@ -77,6 +80,11 @@ and `app/src/test/.../Rich.kt` adds places, a finished December and a sheet to u
   while the app is open, moving a festival, uploading a sheet and undoing it, backup and restore, deleting everything.
 - `app`, `ShotsTest`: draws any screen to `app/build/shots` so it can be looked at:
   `./gradlew :app:testDebugUnitTest --tests kere.app.ShotsTest -Dshots=home,map,month-end -Dstore=rich`.
+
+- `app`, `RepoTest`: the saved file. An old plain file is locked, a failing key loses nothing, delete leaves nothing.
+- `./gradlew :app:lintRelease` checks every call against the oldest Android version Kere supports.
+- By hand on an emulator (Android 11), release build: setup, a bank alert arriving and being counted, a sheet
+  picked through Android's file picker, a backup saved, the data surviving an update. Not tried on a real phone.
 
 The alert formats in `capture` were written from memory of what ICICI, SBI, Axis, PhonePe and Google Pay send.
 They need checking against the owner's real alerts. An alert Kere cannot read waits under "Alerts to check" and
