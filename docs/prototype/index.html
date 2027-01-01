@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kere prototype</title>
-<meta name="claude:search" content="A working, clickable prototype of Kere, a private offline money app for Android, where the number that matters is always on top. Check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, add a payment.">
+<meta name="claude:search" content="A working, clickable prototype of Kere, a private money app for Android, where the number that matters is always on top. Check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, add a payment.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&display=swap">
 <style>
@@ -15,7 +15,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:p
 #gear{position:absolute;right:10px;bottom:38px;width:48px;height:48px;display:grid;place-items:center}#gear svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
 .pin{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:1.900;stroke-linejoin:round}.where{display:flex;gap:6px;align-items:flex-start}.where .pin{width:20px;height:20px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--well);border-radius:26px;padding:4px;margin:10px 0 8px}.pair button{min-height:44px;text-align:center;font-weight:650;border-radius:23px;transition:background-color .25s,color .25s}.pair [aria-pressed=true]{background:var(--ink);color:#fff}
-.steps{padding-left:24px;margin:8px 0 14px}.steps li{margin:9px 0}.steps b,.steps small{display:block}.steps b{font-weight:700}#sheet .find{color:#fff}#sheet .find::placeholder{color:#a9aebc}
+a.link{text-decoration:none}.steps{padding-left:24px;margin:8px 0 14px}.steps li{margin:9px 0}.steps b,.steps small{display:block}.steps b{font-weight:700}#sheet .find{color:#fff}#sheet .find::placeholder{color:#a9aebc}
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #view,.leaving{background:#fff;overflow-y:auto;overscroll-behavior:contain;padding:6px 20px 124px;touch-action:pan-y;overflow-anchor:none}#view{position:relative;z-index:2}
 .leaving{position:absolute;pointer-events:none;z-index:0}.leaving.over{z-index:3}.gone{position:absolute;pointer-events:none;margin:0!important;z-index:2}
@@ -67,7 +67,7 @@ nav .add{overflow:hidden;background:#ff3d1f;color:#0b0b10;width:60px;height:56px
 <div id="toast" role="status"><span></span><button data-do="undo">Undo</button></div>
 </main>
 <aside id="notes"><h1>Your number, always on top</h1><p>Everything works, so please use it like the real app. The month is made up.</p>
-<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>At the end of Home, tap “Try a payment alert”. Kere uses the place to ask a better question.</li><li>In Spending, tap “By place”, then name a place.</li><li>See what is saved in Settings, top right.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
+<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>At the end of Home, tap “Try a payment alert”. Kere uses the place to ask a better question.</li><li>In Spending, tap “By place”, then open a place to rename it or see it in Maps.</li><li>See what is saved in Settings, top right.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
 <script src="motion.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -1,6 +1,6 @@
 # Kere
 
-A private, offline Android app that answers one question: how much can I still spend this month?
+A private Android app that answers one question: how much can I still spend this month?
 
 **Status: first version of the new design, with sample data.** Payments, bills and plans can be changed, but
 nothing is saved when the app closes.

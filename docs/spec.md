@@ -57,7 +57,7 @@ Festivals are lamps drifting closer. Payments that need an explanation arrive as
 ### Required by the owner
 
 1. Track PhonePe, GPay, cards and other payments automatically from notifications, from install day.
-2. Work offline, for one user.
+2. For one user. Everything works without a connection, except finding new place names. Changed 1 January 2027: the internet is allowed.
 3. Check each month against a sheet the owner prepares from bank and card statements.
 4. Show where money goes, what can be controlled and the room left this month.
 5. Plan for upcoming Hindu festivals.
@@ -73,7 +73,7 @@ Festivals are lamps drifting closer. Payments that need an explanation arrive as
 |---|---|
 | Name | Kere |
 | Platform | Native Android, Kotlin, minimum Android 10 (API 29), portrait only |
-| Internet | No `INTERNET` permission. No analytics, ads or crash reporting |
+| Internet | Allowed. Version 1 uses it only to find place names. Amounts, payees, accounts and alert text are never sent. No analytics, ads or crash reporting |
 | Month | Calendar month in the phone's time zone |
 | Currency | Indian rupees only |
 | Statement check | Import of one Excel sheet (section 6). The app never reads PDFs |
@@ -347,20 +347,28 @@ Off until the owner turns it on. It never delays or blocks a payment: save the p
 **Match it to a place**
 
 - Use the nearest saved place within 150 m. Otherwise make a new one with no name.
-- Describe an unnamed place by distance and direction from the nearest named one: "3 km south of Home".
+- A new place gets its area name from the lookup below. The owner can rename it.
+- Until a name is found, describe it by distance and direction from the nearest named place: "3 km south of Home".
 - If the owner gives two places the same name, join them.
 
 **What a place may do:** order the suggested answers to a question, group spending, and help search. It never sets a category by itself and never changes an amount.
 
 **Permissions:** `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION`. Alerts arrive while the app is closed, so "While using the app" is not enough. Ask for the first two, then for background access separately. From Android 11 that second step opens a settings page. Use the label from `getBackgroundPermissionOptionLabel()`.
 
-**No map and no street names.** Both need the internet. Android's `Geocoder` may also use the network, so never call it.
+**Find the name**
+
+- Use Android's `Geocoder` once for each new place, not for each payment. It needs no key or account. Check `isPresent()` first.
+- From Android 13, use the version with a listener. Before that, call it off the main thread.
+- Use the area name, then the street. It returns addresses, not reliable shop names, so never show one as the shop.
+- With no connection or no result, save the place without a name and try again when there is a connection.
+- "Open in Maps" hands the position to the owner's map app. Kere has no map of its own in version 1.
 
 ### Limits to show the owner honestly
 
 - A place is where the phone was, not where the shop is. Say "near Office", never "at".
 - Android limits how often a closed app gets its position, so some payments will have no place. Measure how many in build step 2.
-- The phone's own location service may use the internet to find its position. Kere itself sends nothing.
+- Finding a name sends that position to the phone's map service, which is usually Google's. Nothing else is sent with it.
+- The name is the area, not the shop.
 
 - UPI apps may not notify you of your own payments. Bank alerts are more dependable.
 - From January 2027 HDFC stops SMS alerts for UPI payments of ₹500 or less, and ICICI does so for all electronic payments. Setup must ask the owner to turn on bank email alerts.
@@ -542,7 +550,7 @@ Loaded for 2027. The owner turns on the ones that matter, sets targets, corrects
 | Dussehra | 2027-10-09 | One Karnataka list shows 10 October |
 | Deepavali | 2027-10-29 | Karnataka's holiday list shows 30 October |
 
-The app is offline, so each 1 December it asks the owner to enter next year's dates.
+The app has no source for festival dates, so each 1 December it asks the owner to enter next year's dates.
 
 A payment is linked to a festival only when the owner chooses it. From 15 days before until 3 days after a festival, the payment screen offers "For Ugadi?" on Shopping, Groceries and Festivals and gifts.
 
@@ -710,7 +718,7 @@ Tilting the phone moves the water surface up to 6° and shifts the near, middle 
 
 One question per screen, each with **Back**. Only notification access and income are required to continue. All others can be skipped and added later.
 
-1. "Kere works only on this phone. It has no internet access."
+1. "Your money stays on this phone. Only a location goes online, to find a place's name, and only if you allow it."
 2. Turn on notification access. If Android blocks it, show how to use App info, then "Allow restricted settings".
 3. Remove battery limits, with steps for the phone's brand.
 4. Turn on bank email alerts and Gmail notifications.
@@ -1071,7 +1079,7 @@ Off by default, and each can be turned on separately: bill due tomorrow, festiva
 
 **Privacy**
 
-- No `INTERNET` permission, checked by an automated test on the built app.
+- Only a position may leave the phone, and only to find a place name or when the owner taps "Open in Maps". An automated test checks that the lookup receives nothing else.
 - Android cloud backup is off (`allowBackup="false"`).
 - Screen content is hidden in the app switcher. This can be turned off.
 - App lock with fingerprint, face or phone PIN is optional and off by default.
@@ -1267,7 +1275,7 @@ Croma has no row, so it becomes `TO_CHECK`. Result: 3 matched, 2 added, 1 to che
 - If step 1 is not approved, change sections 8 to 11 before going on.
 - If step 2 captures less than 90%, the monthly sheet becomes the main record. Show "last checked against statements on 31 Jan" under the main number.
 
-**Every step is done only when** its tests pass, it works with reduced motion and a screen reader, no text overlaps at 100% and 200% size, and the app still has no internet permission.
+**Every step is done only when** its tests pass, it works with reduced motion and a screen reader, no text overlaps at 100% and 200% size, and nothing except a position leaves the phone.
 
 ---
 
