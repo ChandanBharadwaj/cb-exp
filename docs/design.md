@@ -2,7 +2,7 @@
 
 This replaces sections 8 to 12 of the [specification](spec.md): the look, the 3D scene, the screens, the motion and
 the navigation. The first build followed them as a 3D lake. The owner rejected it as dull and too much of a concept.
-The money rules and the wording rules still stand. The internet is now allowed, only for finding place names.
+The money rules and the wording rules still stand. The internet is now allowed, only for the map and place names.
 
 ## Principles
 

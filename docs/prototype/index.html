@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kere prototype</title>
-<meta name="claude:search" content="A working, clickable prototype of Kere, a private money app for Android, where the number that matters is always on top. Check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, add a payment.">
+<meta name="claude:search" content="A working, clickable prototype of Kere, a private money app for Android, where the number that matters is always on top. Check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, and see where you paid as pins dropped on a real street map of Bengaluru.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&display=swap">
 <style>
@@ -16,6 +16,11 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:p
 .pin{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:1.900;stroke-linejoin:round}.where{display:flex;gap:6px;align-items:flex-start}.where .pin{width:20px;height:20px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--well);border-radius:26px;padding:4px;margin:10px 0 8px}.pair button{min-height:44px;text-align:center;font-weight:650;border-radius:23px;transition:background-color .25s,color .25s}.pair [aria-pressed=true]{background:var(--ink);color:#fff}
 a.link{text-decoration:none}.steps{padding-left:24px;margin:8px 0 14px}.steps li{margin:9px 0}.steps b,.steps small{display:block}.steps b{font-weight:700}#sheet .find{color:#fff}#sheet .find::placeholder{color:#a9aebc}
+.map{position:relative;height:330px;margin:10px -20px 0;overflow:hidden;background:#f3f2ee;color:#0b0b10;flex:none;touch-action:pan-y;isolation:isolate;transition:height .45s cubic-bezier(.2,.8,.2,1)}.map.live{touch-action:none;cursor:grab}.map.live:active{cursor:grabbing}#askMap{height:170px;margin-top:10px}#sheet .map{margin-top:6px;margin-bottom:8px;height:180px}#sheet .map.live{height:270px}.map:focus-visible{outline-offset:-3px}.mapbox{scroll-margin-top:0}
+.map canvas{position:absolute;inset:0;width:100%;height:100%}.pins{position:absolute;inset:0;pointer-events:none}.wait{position:absolute;left:0;right:0;top:45%;text-align:center;color:#565a66;font-weight:600;font-size:15px}.wait[hidden]{display:none}.credit{position:absolute;left:0;bottom:0;background:#ffffffd9;color:#3d414c;font-size:11px;line-height:1;padding:5px 8px 4px 8px;text-decoration:none}
+.drop{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--ink);display:block;will-change:transform}.drop>*{position:absolute}button.drop>.fall,button.drop>.tag{pointer-events:auto}.fall{left:-22px;top:-46px;width:44px;height:48px;transform-origin:50% 96%;display:block}.fall svg{position:absolute;left:5px;top:2px;width:34px;height:44px;overflow:visible;filter:drop-shadow(0 3px 2px #0003)}.fall path{fill:var(--pin);stroke:#fff;stroke-width:2.400}.fall circle{fill:#fff}
+.tag{left:17px;top:-43px;background:#fff;border-radius:14px;padding:4px 9px 2px 8px;font-size:15px;line-height:1.15;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px #0003;transform-origin:0 50%;font-variant-numeric:tabular-nums}.tag.left{left:auto;right:17px;transform-origin:100% 50%}.map .tag small{display:block;font-size:13px;color:#565a66;font-weight:600;line-height:1.1}.ring{left:-34px;top:-17px;width:68px;height:34px;border-radius:50%;background:var(--pin);opacity:0}.drop:focus-visible{outline:0}.drop:focus-visible .tag{outline:3px solid #2436ff}
+.tools{position:absolute;right:8px;bottom:10px;display:grid;background:#fff;border-radius:24px;box-shadow:0 1px 5px #0003}.tools button{width:46px;height:46px;display:grid;place-items:center}.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round;stroke-linejoin:round}
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #view,.leaving{background:#fff;overflow-y:auto;overscroll-behavior:contain;padding:6px 20px 124px;touch-action:pan-y;overflow-anchor:none}#view{position:relative;z-index:2}
 .leaving{position:absolute;pointer-events:none;z-index:0}.leaving.over{z-index:3}.gone{position:absolute;pointer-events:none;margin:0!important;z-index:2}
@@ -67,7 +72,7 @@ nav .add{overflow:hidden;background:#ff3d1f;color:#0b0b10;width:60px;height:56px
 <div id="toast" role="status"><span></span><button data-do="undo">Undo</button></div>
 </main>
 <aside id="notes"><h1>Your number, always on top</h1><p>Everything works, so please use it like the real app. The month is made up.</p>
-<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>At the end of Home, tap “Try a payment alert”. Kere uses the place to ask a better question.</li><li>In Spending, tap “By place”, then open a place to rename it or see it in Maps.</li><li>See what is saved in Settings, top right.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
-<script src="motion.js"></script>
+<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>At the end of Home, tap “Try a payment alert”. Kere uses the place to ask a better question.</li><li>In Spending, tap “By place”. Drag and zoom the map, and tap a pin.</li><li>See what is saved in Settings, top right.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
+<script src="map.js"></script><script src="motion.js"></script>
 <script src="app.js"></script>
 </body></html>

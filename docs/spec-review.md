@@ -34,6 +34,9 @@ with its formula: the sample month, float sizes, falls, ripples and the festival
 7. **Is place reading good enough?** Nothing in Android's guide promises a position for a closed app each time. Decide
    after the one-week test whether places are worth the background permission.
 
+8. **Where the map comes from.** A saved Bengaluru map keeps every view private but covers one area. A map server covers
+   everywhere but sees the area viewed. Suggest the saved map, with the server as an option for trips.
+
 ## To decide before step 3 (data)
 
 1. **Past bills cannot be kept.** Section 4 says bill changes affect only later months, but `bill` stores one

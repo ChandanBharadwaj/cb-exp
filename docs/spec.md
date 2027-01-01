@@ -57,7 +57,7 @@ Festivals are lamps drifting closer. Payments that need an explanation arrive as
 ### Required by the owner
 
 1. Track PhonePe, GPay, cards and other payments automatically from notifications, from install day.
-2. For one user. Everything works without a connection, except finding new place names. Changed 1 January 2027: the internet is allowed.
+2. For one user. Everything works without a connection, except finding new place names and loading new parts of the map. Changed 1 January 2027: the internet is allowed.
 3. Check each month against a sheet the owner prepares from bank and card statements.
 4. Show where money goes, what can be controlled and the room left this month.
 5. Plan for upcoming Hindu festivals.
@@ -66,6 +66,7 @@ Festivals are lamps drifting closer. Payments that need an explanation arrive as
 8. Always show the numbers.
 9. Not look like a tracker app or generic AI design.
 10. Save where the phone was when a payment alert arrived. Added 1 January 2027.
+11. Show those places as pins dropped on a real street map. Added 1 January 2027.
 
 ### Decisions made so implementation is not blocked
 
@@ -73,7 +74,7 @@ Festivals are lamps drifting closer. Payments that need an explanation arrive as
 |---|---|
 | Name | Kere |
 | Platform | Native Android, Kotlin, minimum Android 10 (API 29), portrait only |
-| Internet | Allowed. Version 1 uses it only to find place names. Amounts, payees, accounts and alert text are never sent. No analytics, ads or crash reporting |
+| Internet | Allowed. Version 1 uses it only for the map and place names. Amounts, payees, accounts and alert text are never sent. No analytics, ads or crash reporting |
 | Month | Calendar month in the phone's time zone |
 | Currency | Indian rupees only |
 | Statement check | Import of one Excel sheet (section 6). The app never reads PDFs |
@@ -361,7 +362,26 @@ Off until the owner turns it on. It never delays or blocks a payment: save the p
 - From Android 13, use the version with a listener. Before that, call it off the main thread.
 - Use the area name, then the street. It returns addresses, not reliable shop names, so never show one as the shop.
 - With no connection or no result, save the place without a name and try again when there is a connection.
-- "Open in Maps" hands the position to the owner's map app. Kere has no map of its own in version 1.
+- "Open in Maps" hands the position to the owner's map app.
+
+**The map**
+
+A real street map that can be dragged, pinched and zoomed. The working reference is `docs/prototype/map.js`.
+
+| Where | Pins |
+|---|---|
+| Spending, By place | One for each place, with the total spent there. Tapping it opens the place |
+| A place | One for each shop, with its name and total |
+| A payment | One, where the phone was |
+| A question | One, above the answers |
+
+- Pins drop from above, squash as they land, and push out a ring. They fall one after another, 110 ms apart, 760 ms each. With reduced motion they simply appear.
+- Pins drop on first showing, when the owner taps By place, and when a payment is new. They do not drop again after other changes.
+- A pin has the colour of the most common category at that place. Its label moves to the side where it covers least.
+- The list of places always stays below the map, so nothing depends on reading the map or on a connection.
+- Online payments and payments with no place are in the list only.
+- Use MapLibre with OpenStreetMap data, not a map that needs an account. Choose the map source in build step 2: a saved area on the phone keeps every view private, while a map server sees which area is viewed.
+- Always show "© OpenStreetMap" on the map. Its licence requires this.
 
 ### Limits to show the owner honestly
 
@@ -718,7 +738,7 @@ Tilting the phone moves the water surface up to 6° and shifts the near, middle 
 
 One question per screen, each with **Back**. Only notification access and income are required to continue. All others can be skipped and added later.
 
-1. "Your money stays on this phone. Only a location goes online, to find a place's name, and only if you allow it."
+1. "Your money stays on this phone. Only a location goes online, for the map and place names, and only if you allow it."
 2. Turn on notification access. If Android blocks it, show how to use App info, then "Allow restricted settings".
 3. Remove battery limits, with steps for the phone's brand.
 4. Turn on bank email alerts and Gmail notifications.
@@ -1079,7 +1099,7 @@ Off by default, and each can be turned on separately: bill due tomorrow, festiva
 
 **Privacy**
 
-- Only a position may leave the phone, and only to find a place name or when the owner taps "Open in Maps". An automated test checks that the lookup receives nothing else.
+- Only a position or the map area on screen may leave the phone, and only to find a place name, load the map, or when the owner taps "Open in Maps". An automated test checks that the lookup receives nothing else.
 - Android cloud backup is off (`allowBackup="false"`).
 - Screen content is hidden in the app switcher. This can be turned off.
 - App lock with fingerprint, face or phone PIN is optional and off by default.
@@ -1275,7 +1295,7 @@ Croma has no row, so it becomes `TO_CHECK`. Result: 3 matched, 2 added, 1 to che
 - If step 1 is not approved, change sections 8 to 11 before going on.
 - If step 2 captures less than 90%, the monthly sheet becomes the main record. Show "last checked against statements on 31 Jan" under the main number.
 
-**Every step is done only when** its tests pass, it works with reduced motion and a screen reader, no text overlaps at 100% and 200% size, and nothing except a position leaves the phone.
+**Every step is done only when** its tests pass, it works with reduced motion and a screen reader, no text overlaps at 100% and 200% size, and nothing except a position or map area leaves the phone.
 
 ---
 
