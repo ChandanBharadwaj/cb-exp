@@ -129,7 +129,7 @@ class Stage {
     this.def.update(t, dt, calm ? 0 : time); this.head(Math.round(t)); this.el.classList.toggle("deep", t > 0.3);
     const { width, height } = this.cv, c = this.r.domElement; if (!width) return; if (c.width !== width || c.height !== height) { this.r.setPixelRatio(1); this.r.setSize(width, height, false); }
     this.r.toneMappingExposure = this.def.exposure || 0.95; this.r.render(this.scene, this.cam); this.pen.drawImage(c, 0, 0);
-    const p = v3(), boxes = [], top = this.h * 0.225, low = this.h - 84;
+    const p = v3(), boxes = [], top = this.h * (this.def.top || 0.225), low = this.h - 84;
     for (const l of this.labels) {
       const o = clamp(1 - Math.abs(t - l.layer) * 3.2); l.d.style.opacity = o; l.d.style.visibility = o ? "visible" : "hidden"; if (!o) continue;
       p.set(...(typeof l.at === "function" ? l.at() : l.at)).project(this.cam);
