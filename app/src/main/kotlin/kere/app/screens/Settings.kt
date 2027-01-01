@@ -151,8 +151,10 @@ private fun SettingsList(m: KereModel) {
     PageFrame(m, "Settings") {
         H2("Your plan", top = 8.dp)
         Go(m, "income", "Income and savings", incomeState(s, m.today))
-        Go(m, "festivals", "Festivals", "${count(m.month.festivals.count { !it.over }, "festival")} planned")
-        ItemRow("Bills", count(s.bills.count { it.active }, "bill"), more = true, onClick = { m.closePages(); m.go(Tab.BILLS) })
+        val planned = m.month.festivals.count { !it.over }
+        Go(m, "festivals", "Festivals", if (planned == 0) "None planned" else "${count(planned, "festival")} planned")
+        val bills = s.bills.count { it.active }
+        ItemRow("Bills", if (bills == 0) "None yet" else count(bills, "bill"), more = true, onClick = { m.closePages(); m.go(Tab.BILLS) })
         H2("Payments")
         Go(m, "upload", "Upload your sheet", s.lastImport()?.let { "Last sheet added ${daysAgo(it.importedAt, m.device.zone, m.today)}" } ?: "Check against your statements")
         Go(m, "months", "Earlier months", "Months that are over")
