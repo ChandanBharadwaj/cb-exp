@@ -45,6 +45,7 @@ android {
         unitTests.all {
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             System.getProperty("shots")?.let { names -> it.systemProperty("shots", names) }
+            System.getProperty("store")?.let { name -> it.systemProperty("store", name) }
         }
     }
     sourceSets["test"].kotlin.srcDir("../money/src/fixtures/kotlin")

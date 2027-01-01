@@ -33,7 +33,7 @@ fun ComposeContentTestRule.show(model: KereModel) = setContent { KereApp(model) 
 
 /** Saves a picture of the screen under app/build/shots, for a person to look at. */
 fun ComposeContentTestRule.shot(name: String) {
-    waitForIdle()
     val dir = File("build/shots").apply { mkdirs() }
+    onRoot().captureToImage() // The first picture after a change can be the frame before it.
     File(dir, "$name.png").outputStream().use { onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

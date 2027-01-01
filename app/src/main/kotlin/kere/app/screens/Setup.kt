@@ -1,16 +1,19 @@
 package kere.app.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kere.app.KereModel
@@ -38,6 +41,7 @@ import kere.app.ui.Toggle
 import kere.app.ui.Type
 import kere.app.ui.Waiting
 import kere.app.ui.colour
+import kere.app.ui.landing
 import kere.money.AlertRecord
 import kere.money.AlertResult
 import kere.money.Category
@@ -86,14 +90,19 @@ fun SetupPage(m: KereModel, page: Page) {
     }
 }
 
-/** The frame the steps share: the bar that fills as setup goes on, and the buttons at the bottom. */
+/**
+ * The frame the steps share: the bar that fills as setup goes on, and the buttons at the bottom.
+ * A step opened again after setup is a page by itself, without the bar.
+ */
 @Composable
 private fun Step(m: KereModel, id: String, title: String, foot: @Composable ColumnScope.() -> Unit, body: @Composable ColumnScope.() -> Unit) {
     val step = SETUP.indexOf(id) + 1
-    PageFrame(m, title, "Setting up, $step of ${SETUP.size}", progress = step / SETUP.size.toFloat(), back = step > 1, foot = foot, body = body)
+    if (m.store.settings.setupDone) PageFrame(m, title, foot = foot, body = body)
+    else PageFrame(m, title, "Setting up, $step of ${SETUP.size}", progress = step / SETUP.size.toFloat(), back = step > 1, foot = foot, body = body)
 }
 
-private fun KereModel.after(id: String) = open(SETUP[SETUP.indexOf(id) + 1])
+/** Moves on to the next step. After setup, a step that was opened by itself simply closes. */
+private fun KereModel.after(id: String) = if (store.settings.setupDone) back() else open(SETUP[SETUP.indexOf(id) + 1])
 
 @Composable
 private fun Welcome(m: KereModel) = Step(m, "welcome", "Welcome to Kere", foot = { MainButton("Set up Kere") { m.after("welcome") } }) {
@@ -111,7 +120,7 @@ private fun Welcome(m: KereModel) = Step(m, "welcome", "Welcome to Kere", foot =
 
 @Composable
 private fun AlertsAccess(m: KereModel) {
-    val allowed = live { m.device.alertsAllowed() }
+    val allowed = checkedOnResume { m.device.alertsAllowed() }
     Step(m, "alerts-access", "Read payment alerts", foot = {
         if (allowed.value) MainButton("Continue") { m.after("alerts-access") }
         else {
@@ -135,7 +144,7 @@ private fun AlertsAccess(m: KereModel) {
 
 @Composable
 private fun KeepRunning(m: KereModel) {
-    val free = live { m.device.batteryUnrestricted() }
+    val free = checkedOnResume { m.device.batteryUnrestricted() }
     Step(m, "keep-running", "Keep Kere running", foot = {
         if (free.value) MainButton("I have done this") { m.after("keep-running") }
         else {
@@ -156,15 +165,17 @@ private fun BankEmails(m: KereModel) = Step(m, "bank-emails", "Turn on bank emai
 }) {
     Lead("Banks have stopped sending SMS for many small payments. Emails fill the gap.")
     Steps(listOf("In your bank’s app, turn on email alerts for every payment." to "", "In Gmail, turn on notifications for all new mail." to ""))
+    Hint("HDFC stops SMS for UPI payments of ₹500 or less, and ICICI for all electronic payments.")
+    Gap(6.dp)
     Hint("Kere reads the notification that Gmail shows. It never opens your mail.")
 }
 
 @Composable
 private fun SetIncome(m: KereModel) {
-    var typed by rememberSaveable { mutableStateOf(digits(m.store.plan(m.today.ym)?.incomePaise)) }
+    var typed by rememberSaveable { mutableStateOf(rupeeDigits(m.store.plan(m.today.ym)?.incomePaise)) }
     Step(m, "set-income", "Your monthly income", foot = {
         MainButton("Continue", enabled = typed.isNotEmpty()) {
-            m.edit { setPlan(m.today.ym, incomePaise = paise(typed)) }
+            m.edit { setPlan(m.today.ym, incomePaise = paiseFrom(typed)) }
             m.after("set-income")
         }
     }) {
@@ -178,10 +189,10 @@ private fun SetIncome(m: KereModel) {
 @Composable
 private fun SetSavings(m: KereModel) {
     val plan = m.store.plan(m.today.ym)
-    var typed by rememberSaveable { mutableStateOf(digits(plan?.savingsPaise)) }
+    var typed by rememberSaveable { mutableStateOf(rupeeDigits(plan?.savingsPaise)) }
     Step(m, "set-savings", "What you want to save", foot = {
         MainButton("Continue") {
-            m.edit { setPlan(m.today.ym, savingsPaise = paise(typed)) }
+            m.edit { setPlan(m.today.ym, savingsPaise = paiseFrom(typed)) }
             m.after("set-savings")
         }
         QuietButton("Skip") { m.after("set-savings") }
@@ -190,12 +201,12 @@ private fun SetSavings(m: KereModel) {
         MoneyField(typed, "Savings each month, in rupees") { typed = it }
         Gap()
         Hint("Kere takes this off first. It never moves any money.")
-        AfterSavings(plan?.incomePaise ?: 0, paise(typed))
+        AfterSavings(plan?.incomePaise ?: 0, paiseFrom(typed))
     }
 }
 
 /** What income leaves once savings are kept aside. Below 0 when the savings are larger. */
-internal fun leftAfterSavings(incomePaise: Long, savingsPaise: Long): Long = incomePaise - savingsPaise
+private fun leftAfterSavings(incomePaise: Long, savingsPaise: Long): Long = incomePaise - savingsPaise
 
 @Composable
 internal fun AfterSavings(incomePaise: Long, savingsPaise: Long) {
@@ -203,7 +214,7 @@ internal fun AfterSavings(incomePaise: Long, savingsPaise: Long) {
     val left = leftAfterSavings(incomePaise, savingsPaise)
     Gap()
     if (left >= 0) KeyValue("Left for bills and spending", rupees(left), strong = true)
-    else Problem("That is ${rupees(left)} more than your income.")
+    else ProblemText("That is ${rupees(left)} more than your income.")
 }
 
 @Composable
@@ -218,7 +229,7 @@ private fun SetBills(m: KereModel) {
     fun add(): Boolean {
         problem = billProblem(name, amount, day)
         if (problem.isNotEmpty()) return false
-        m.edit { saveBill(null, name, paise(amount), day.toInt(), 1, "", m.today) }
+        m.edit { saveBill(null, name, paiseFrom(amount), day.toInt(), 1, "", m.today) }
         name = ""; amount = ""; day = ""
         return true
     }
@@ -233,9 +244,9 @@ private fun SetBills(m: KereModel) {
         Label("Amount")
         MoneyField(amount, "Amount of the bill, in rupees", small = true) { amount = it }
         Label("Due on day")
-        Field(day, "1 to 31", Modifier.fillMaxWidth(), label = "Due on day of the month", max = 2, keyboard = KeyboardType.Number) { day = it }
+        PlainField(day, "1 to 31", Modifier.fillMaxWidth(), label = "Due on day of the month", max = 2, keyboard = KeyboardType.Number) { day = it }
         Hint("In short months, the last day is used. Bills that come less often can be changed later, in Bills.")
-        if (problem.isNotEmpty()) Problem(problem)
+        if (problem.isNotEmpty()) ProblemText(problem)
         LinkButton("Add this bill") { add() }
     }
 }
@@ -277,13 +288,13 @@ private fun SetFestivals(m: KereModel) = Step(m, "set-festivals", "Festivals you
 
 @Composable
 private fun FestivalChoice(m: KereModel, f: Festival, line: FestivalLine?) {
-    if (f.date < m.today) return ItemRow(f.name, "${dayText(f.date, m.today)}. This year’s is over")
-    Toggle(f.name, f.active, sub = listOf(dayText(f.date, m.today), f.note).filter { it.isNotEmpty() }.joinToString(". ")) { on ->
+    if (f.date < m.today) return ItemRow(f.name, "${plainDay(f.date, m.today)}. This year’s is over")
+    Toggle(f.name, f.active, sub = listOf(plainDay(f.date, m.today), f.note).filter { it.isNotEmpty() }.joinToString(". ")) { on ->
         m.edit { saveFestival(f.id, f.name, f.date, f.targetPaise, on, m.today) }
     }
     if (!f.active) return
-    MoneyField(digits(f.targetPaise), "Target for ${f.name}, in rupees", small = true) { typed ->
-        m.edit { saveFestival(f.id, f.name, f.date, paise(typed), true, m.today) }
+    MoneyField(rupeeDigits(f.targetPaise), "Target for ${f.name}, in rupees", small = true) { typed ->
+        m.edit { saveFestival(f.id, f.name, f.date, paiseFrom(typed), true, m.today) }
     }
     Gap(6.dp)
     Hint(shareText(line))
@@ -291,19 +302,19 @@ private fun FestivalChoice(m: KereModel, f: Festival, line: FestivalLine?) {
 }
 
 /** What a festival takes from this month, in words. */
-internal fun shareText(line: FestivalLine?): String =
+private fun shareText(line: FestivalLine?): String =
     if (line == null || line.sharePaise <= 0) "Give it a target: what you expect to spend on it."
     else "${rupees(line.sharePaise)} kept aside this month. The target is spread over ${count(line.monthsLeft, "month")}."
 
 @Composable
 private fun SpentSoFar(m: KereModel) {
     val first = m.today.dayOfMonth == 1
-    var typed by rememberSaveable { mutableStateOf(digits(m.store.spentBefore(m.today)?.paise)) }
+    var typed by rememberSaveable { mutableStateOf(rupeeDigits(m.store.spentBefore(m.today)?.paise)) }
     Step(m, "spent-so-far", "Spent so far this month", foot = {
         if (typed.isEmpty() && first) MainButton("Nothing yet") { m.after("spent-so-far") }
         else {
             MainButton("Continue", enabled = typed.isNotEmpty()) {
-                m.edit { setSpentBefore(paise(typed), m.today, m.device.now(), m.device.zone) }
+                m.edit { setSpentBefore(paiseFrom(typed), m.today, m.device.now(), m.device.zone) }
                 m.after("spent-so-far")
             }
             QuietButton("Skip") { m.after("spent-so-far") }
@@ -341,7 +352,7 @@ private fun SetPlaces(m: KereModel) {
         when {
             !on -> {
                 MainButton("Turn it on") { ask.turnOn() }
-                MainButton("Not now") { m.edit { set { copy(trackPlaces = false) } }; m.after("set-places") }
+                MainButton("Not now") { m.edit { withSettings { copy(trackPlaces = false) } }; m.after("set-places") }
             }
             ask.access.value == PlaceAccess.WHILE_OPEN -> {
                 MainButton("Allow all the time") { ask.ask() }
@@ -351,7 +362,7 @@ private fun SetPlaces(m: KereModel) {
         }
     }) {
         Lead("Kere can note where your phone is when a payment alert arrives. Then it can ask better questions.")
-        if (on || ask.stuck) PlaceAccessNote(m, ask)
+        if (on || ask.stuck) PlaceAccessNote(m, ask, offerAsk = false)
         PlaceLimits()
         H2("Android will ask twice")
         Steps(
@@ -367,12 +378,12 @@ private fun SetPlaces(m: KereModel) {
 @Composable
 private fun TestPayment(m: KereModel) {
     val opened = rememberSaveable { m.device.now() }
-    val reading = live { m.device.alertsAllowed() }
+    val reading = checkedOnResume { m.device.alertsAllowed() }
     val arrived = m.store.alerts.filter { it.at >= opened }.sortedByDescending { it.at }.take(5)
     val counted = arrived.any { it.result == AlertResult.COUNTED || it.result == AlertResult.MERGED }
     Step(m, "test-payment", "Try it once", foot = {
         MainButton(if (counted) "Go to Home" else "Finish") {
-            m.edit { set { copy(setupDone = true, startedDay = startedDay ?: m.today.toEpochDay()) } }
+            m.edit { withSettings { copy(setupDone = true, startedDay = startedDay ?: m.today.toEpochDay()) } }
             m.closePages()
         }
     }) {
@@ -389,16 +400,25 @@ private fun TestPayment(m: KereModel) {
                 Waiting("Waiting for an alert")
                 Hint("It can take a minute. You can finish now: Kere keeps reading after this.")
             }
-            else -> for (alert in arrived) Arrived(m, alert)
+            else -> for (alert in arrived) key(alert.id) { Landing { Arrived(m, alert) } }
         }
     }
+}
+
+/** Lets what has just arrived settle into place with a spring, or simply appear when movement is reduced. */
+@Composable
+private fun Landing(content: @Composable ColumnScope.() -> Unit) {
+    val size = remember { Animatable(0.86f) }
+    val spring = landing<Float>()
+    LaunchedEffect(Unit) { size.animateTo(1f, spring) }
+    Column(Modifier.graphicsLayer { scaleX = size.value; scaleY = size.value; alpha = ((size.value - 0.86f) / 0.1f).coerceIn(0f, 1f) }, content = content)
 }
 
 /** One alert that came during the test, with what Kere made of it. */
 @Composable
 private fun Arrived(m: KereModel, alert: AlertRecord) {
-    val from = "${m.store.sourceLabel(alert)}, ${whenText(alert.at, m.device.zone, m.today)}"
-    val payment = m.store.payment(alert.paymentId)
+    val from = "${m.store.alertSource(alert)}, ${alertTime(alert.at, m.device.zone, m.today)}"
+    val payment = alert.paymentId?.let(m.store::payment)
     if (payment != null && alert.result != AlertResult.REVIEW && alert.result != AlertResult.IGNORED) {
         ItemRow(paymentTitle(payment), from, dot = payment.category.colour())
         T(readText(payment, m.store.account(payment.accountId) != null), Type.label)
@@ -409,9 +429,7 @@ private fun Arrived(m: KereModel, alert: AlertRecord) {
         Hint(from)
         T(alert.body.ifBlank { "No text was kept." }, Type.label)
         if (alert.reason.isNotEmpty()) Hint(alert.reason)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Hint(if (alert.result == AlertResult.REVIEW) "Kere is not sure this is a payment. It waits in Settings, under Alerts to check." else "Kere left this one out.")
-        }
+        Hint(if (alert.result == AlertResult.REVIEW) "Kere is not sure this is a payment. It waits in Settings, under Alerts to check." else "Kere left this one out.")
     }
 }
 

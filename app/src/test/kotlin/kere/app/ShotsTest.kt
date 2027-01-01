@@ -2,6 +2,8 @@ package kere.app
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import kere.money.Sample
+import kere.money.addPayment
+import kere.money.askAbout
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,19 +21,34 @@ class ShotsTest {
     @Test fun pictures() {
         val wanted = System.getProperty("shots").orEmpty().split(',').filter { it.isNotBlank() }
         if (wanted.isEmpty()) return
-        val m = modelOf(Sample.store)
+        var store = Sample.store
+        if (System.getProperty("store") == "q") {
+            val now = Sample.millis(Sample.today)
+            for ((payee, rupees, out) in listOf(Triple("Ravi", 1200L, false), Triple("Croma", 18500L, true), Triple("9876543210@ybl", 900L, true), Triple("LIC", 3400L, true))) {
+                store = store.addPayment(Sample.payment(payee, rupees, Sample.today, out = out))
+                store = store.askAbout(store.payments.last().id, now)
+            }
+        }
+        val m = modelOf(store)
+        // Some screens have an animation that never ends, so the clock is moved by hand.
+        compose.mainClock.autoAdvance = false
         compose.show(m)
         for (name in wanted) {
-            m.closePages(); m.closePanel(); m.map = null
-            when (name) {
-                in Tab.entries.map { it.name.lowercase() } -> m.go(Tab.valueOf(name.uppercase()))
-                "pay" -> m.show(Panel.Pay(m.store.payments.last().id))
-                "cat" -> m.show(Panel.Cat(m.month.categories.first().category))
-                "add" -> m.show(Panel.Add)
-                "map" -> m.map = MapAt(null, false)
-                else -> m.open(name.substringBefore(':'), name.substringAfter(':', ""))
+            compose.runOnUiThread {
+                m.closePages(); m.closePanel(); m.map = null
+                when (name) {
+                    in Tab.entries.map { it.name.lowercase() } -> m.go(Tab.valueOf(name.uppercase()))
+                    "pay" -> m.show(Panel.Pay(m.store.payments.last().id))
+                    "cat" -> m.show(Panel.Cat(m.month.categories.first().category))
+                    "add" -> m.show(Panel.Add)
+                    "map" -> m.map = MapAt(null, false)
+                    "bill", "edit-bill" -> m.open(name, m.store.bills.first { it.name == "Electricity" }.id.toString())
+                    "festival" -> m.open(name, m.store.festivals.first { it.name == "Ugadi" }.id.toString())
+                    "account" -> m.open(name, m.store.accounts.first().id.toString())
+                    else -> m.open(name.substringBefore(':'), name.substringAfter(':', ""))
+                }
             }
-            compose.mainClock.advanceTimeBy(1500)
+            repeat(8) { compose.waitForIdle(); compose.mainClock.advanceTimeBy(250) }
             compose.shot(name.replace(':', '-'))
         }
     }

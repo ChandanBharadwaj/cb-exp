@@ -291,14 +291,14 @@ fun MoneyField(value: String, label: String, modifier: Modifier = Modifier, smal
     val line = onGround()
     var focused by remember { mutableStateOf(false) }
     val edge = if (focused) goOnGround() else line
-    Row(modifier.fillMaxWidth().drawBehind { drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), 3.dp.toPx()) }, verticalAlignment = Alignment.Bottom) {
-        T("₹", style)
+    Row(modifier.fillMaxWidth().drawBehind { drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), 3.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically) {
+        T("₹", style, Modifier.alignByBaseline())
         val shown = value.toLongOrNull()?.let(::grouped) ?: ""
         BasicTextField(
             // The caret always sits at the end, so the commas that appear while typing never move it.
             value = TextFieldValue(shown, TextRange(shown.length)),
             onValueChange = { typed -> onChange(typed.text.filter(Char::isDigit).trimStart('0').take(8)) },
-            modifier = Modifier.weight(1f).heightIn(min = 54.dp).padding(start = 3.dp).semantics { contentDescription = label }
+            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = if (small) 48.dp else 54.dp).padding(start = 3.dp).semantics { contentDescription = label }
                 .onFocusChanged { focused = it.isFocused },
             textStyle = style.copy(color = line), singleLine = true, cursorBrush = SolidColor(goOnGround()),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
