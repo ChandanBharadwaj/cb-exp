@@ -26,4 +26,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "kere"
-include(":money", ":app")
+include(":money", ":capture", ":importer", ":app")
