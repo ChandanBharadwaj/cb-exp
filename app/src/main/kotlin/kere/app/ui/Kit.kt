@@ -258,9 +258,9 @@ fun <V> Pair2(options: List<Pair<V, String>>, picked: V, onPick: (V) -> Unit) {
         for ((value, text) in options) {
             val on = value == picked
             Box(
-                Modifier.weight(1f).press(onClick = { onPick(value) }).semantics { selected = on }.heightIn(min = 48.dp).background(if (on) Ink.ink else Color.Transparent, RoundedCornerShape(23.dp)),
+                Modifier.weight(1f).press(onClick = { onPick(value) }).semantics { selected = on }.heightIn(min = 48.dp).background(if (on) onGround() else Color.Transparent, RoundedCornerShape(23.dp)),
                 contentAlignment = Alignment.Center,
-            ) { BasicText(text, style = Type.label.copy(color = if (on) Color.White else onGround())) }
+            ) { BasicText(text, style = Type.label.copy(color = if (!on) onGround() else if (LocalDark.current) Ink.ink else Color.White)) }
         }
     }
 }
