@@ -26,7 +26,9 @@ private class Inline : AbstractExecutorService() {
 /** A model over a given record, with a stand-in phone. */
 fun modelOf(store: Store, device: FakeDevice = FakeDevice()): KereModel {
     val file = File.createTempFile("kere", ".json").apply { writeText(store.toJson()); deleteOnExit() }
-    return KereModel(Repo(file, Inline()), device)
+    val lock = File.createTempFile("kere", ".lock").apply { delete(); deleteOnExit() }
+    // Few rounds, so a test does not spend its time hashing.
+    return KereModel(Repo(file, Inline()), device, kere.app.data.Gate(lock, rounds = 1000, tick = { device.ticks }))
 }
 
 fun ComposeContentTestRule.show(model: KereModel) = setContent { KereApp(model) }

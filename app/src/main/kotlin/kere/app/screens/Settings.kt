@@ -134,6 +134,7 @@ fun SettingsPage(m: KereModel, page: Page) {
         "place-settings" -> PlaceSettingsPage(m)
         "reminders" -> RemindersPage(m)
         "privacy" -> PrivacyPage(m)
+        "password" -> PasswordPage(m, page.arg)
         "sound" -> MovementPage(m)
         "backup" -> BackupPage(m)
         "restore" -> RestorePage(m)
@@ -165,7 +166,7 @@ private fun SettingsList(m: KereModel) {
         Go(m, "place-settings", "Places", if (s.settings.trackPlaces) "Saving where you pay" else "Off")
         H2("The app")
         Go(m, "reminders", "Reminders", remindersState(s.settings))
-        Go(m, "privacy", "Privacy and lock", "${if (s.settings.lock) "Locked" else "Not locked"}, ${if (s.settings.hideInRecents) "hidden" else "shown"} in recent apps")
+        Go(m, "privacy", "Privacy and lock", "${if (m.gate.on) "Password on" else "No password"}, ${if (s.settings.hideInRecents || m.gate.on) "hidden" else "shown"} in recent apps")
         Go(m, "sound", "Vibration and movement", "Vibration ${if (s.settings.vibrate) "on" else "off"}${if (s.settings.lessMovement) ", less movement" else ""}")
         H2("Your data")
         Go(m, "backup", "Backup", backupState(s.settings, m.device.zone, m.today))
@@ -601,13 +602,16 @@ private fun RemindersPage(m: KereModel) {
 private fun PrivacyPage(m: KereModel) {
     val s = m.store.settings
     PageFrame(m, "Privacy and lock") {
-        if (m.device.canLock()) Toggle("Lock Kere", s.lock, "Opens with your fingerprint, face or phone PIN.") { want ->
-            m.device.unlock { ok -> if (ok) { m.edit { withSettings { copy(lock = want) } }; m.device.hideInRecents(m.store.settings.hideInRecents) } else m.say("The lock was not changed, because the phone could not check it is you.") }
+        val gate = m.gate
+        if (!gate.on) {
+            ItemRow("Set a password", "Off. Anyone who can open this phone can open Kere.", more = true, onClick = { m.open("password") })
         } else {
-            T("Lock Kere", Type.label, Modifier.padding(top = 12.dp))
-            Hint("This phone has no screen lock. Set a PIN, fingerprint or face in Android’s settings first.")
+            T("Kere asks for your password each time it opens.", Type.label, Modifier.padding(top = 10.dp, bottom = 4.dp))
+            ItemRow("Change the password", more = true, onClick = { m.open("password") })
+            FingerprintSwitch(m)
+            ItemRow("Turn off the password", more = true, onClick = { m.open("password", "off") })
         }
-        Toggle("Hide Kere in recent apps", s.hideInRecents, if (s.lock) "Always hidden while the lock is on. Screenshots are blocked too." else "Other people cannot see your numbers when you switch apps. Screenshots are blocked too.") { hide ->
+        Toggle("Hide Kere in recent apps", s.hideInRecents || gate.on, if (gate.on) "Always hidden while there is a password. Screenshots are blocked too." else "Other people cannot see your numbers when you switch apps. Screenshots are blocked too.") { hide ->
             m.edit { withSettings { copy(hideInRecents = hide) } }
             m.device.hideInRecents(hide)
         }
@@ -622,7 +626,7 @@ private fun PrivacyPage(m: KereModel) {
         T("Nothing else.", Type.label)
         H2("What never leaves")
         Hint("Amounts, payees, accounts and alerts. There are no ads and no tracking. Android’s cloud backup is off for Kere.")
-        Hint("On this phone they are kept in one file, locked with a key that only this phone holds. A backup you save is not locked.")
+        Hint("On this phone they are kept in one file, locked with a key that only this phone holds. A backup you save is not locked, and it never holds your password.")
     }
 }
 
@@ -682,9 +686,9 @@ private fun RestorePage(m: KereModel) {
     val ok = found as? Restored.Ok
     PageFrame(m, "Restore a backup", fileName, foot = {
         if (ok != null) MainButton("Replace with this backup", danger = true) {
-            // The map address is this phone's own setting and is never taken from a file.
+            // The map address and the lock are this phone's own, and are never taken from a file.
             val address = m.store.settings.tileUrl
-            m.change("Backup restored") { ok.store.copy(settings = ok.store.settings.copy(tileUrl = address)).rollMonth(m.today) }
+            m.change("Backup restored") { ok.store.copy(settings = ok.store.settings.copy(tileUrl = address, lock = false)).rollMonth(m.today) }
             m.device.hideInRecents(m.store.settings.hideInRecents)
             m.closePages()
             if (!m.store.settings.setupDone) m.open("welcome")
@@ -751,13 +755,8 @@ private fun DeletePage(m: KereModel) {
     var typed by rememberSaveable { mutableStateOf("") }
     PageFrame(m, "Delete everything", foot = {
         MainButton("Delete everything", enabled = typed == "DELETE", danger = true) {
-            // Nothing is left behind: not a file put aside, a saved map picture, or a reminder on the screen.
-            m.wipe()
-            m.device.hideInRecents(m.store.settings.hideInRecents)
-            m.say("Everything was deleted from this phone.")
-            m.closePages()
-            m.go(Tab.HOME)
-            m.open("welcome")
+            // Nothing is left behind: not a file put aside, a saved map picture, a reminder on the screen, or the password.
+            m.deleteEverything()
         }
     }) {
         Lead("This removes ${count(m.store.payments.size, "payment")}, your bills, festivals, accounts, places and settings from this phone. It cannot be undone.")

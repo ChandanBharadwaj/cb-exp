@@ -11,6 +11,10 @@ specification still stand. The screens are listed in [screens.md](screens.md).
 - Each category has one colour everywhere, always beside its name.
 - About a third of the feel is movement: buttons dip and spring back, the dark panel rises, the swell in the
   bottom bar flows between tabs, map pins drop, and the month-end drops land one by one. The rest is plain lists.
+- Buttons are made to be pushed. The main one stands a little off the page, sinks and spreads under the finger,
+  and ink blooms from where it was touched. One that moves on carries an arrow that leans forward. The second
+  choice is the same shape, lying flat. Every other press in the app shows the same bloom of ink (`ui/Kit.kt`).
+- The lock screen is there at once and lifts away when it opens. A wrong password shakes the field.
 - All movement stops when the phone's animations are off, or when "Less movement" is on in Settings.
 - The app has one palette and does not follow the phone's dark mode.
 
@@ -81,10 +85,14 @@ and `app/src/test/.../Rich.kt` adds places, a finished December and a sheet to u
 - `app`, `ShotsTest`: draws any screen to `app/build/shots` so it can be looked at:
   `./gradlew :app:testDebugUnitTest --tests kere.app.ShotsTest -Dshots=home,map,month-end -Dstore=rich`.
 
+- `app`, `GateTest` and `LockTest`: the password and the fingerprint. What is kept, what a wrong try costs, and the
+  lock used on the real screens: set, change, turn off, forget, a changed fingerprint, and the step in setup.
 - `app`, `RepoTest`: the saved file. An old plain file is locked, a failing key loses nothing, delete leaves nothing.
 - `./gradlew :app:lintRelease` checks every call against the oldest Android version Kere supports.
 - By hand on an emulator (Android 11), release build: setup, a bank alert arriving and being counted, a sheet
   picked through Android's file picker, a backup saved, the data surviving an update. Not tried on a real phone.
+  Also there: a password set and asked for, a real fingerprint enrolled and used to unlock, a finger that is not
+  enrolled refused, and a second fingerprint added to the phone, after which Kere asked for the password.
 
 The alert formats in `capture` were written from memory of what ICICI, SBI, Axis, PhonePe and Google Pay send.
 They need checking against the owner's real alerts. An alert Kere cannot read waits under "Alerts to check" and
@@ -96,6 +104,9 @@ can be added by hand, so a wrong format loses nothing.
 - "Spent so far this month", given during setup, is dated the 1st so that it does not count against today.
 - A statement line such as `UPI/ZEPTO/6365…` is shortened to the payee's name (`Zepto`) when a sheet is uploaded.
 - The dates for a statement's opening and closing balance are taken from the rows of the sheet.
+- The lock is a password of Kere's own, with a fingerprint or face as a second way in. The spec had the phone's
+  own fingerprint, face or PIN. The owner asked for the password; see `docs/security.md`.
+- Setup has two more steps: "Lock Kere?" and, last, "Kere is ready", which says what each tab is for.
 
 ## Not built yet
 

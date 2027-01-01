@@ -3,6 +3,8 @@ package kere.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import kere.app.KereModel
 import kere.app.Panel
 import kere.app.Tab
+import kere.app.screens.LockScreen
 import kere.app.screens.DailyPage
 import kere.app.screens.MapScreen
 import kere.app.screens.MonthlyPage
@@ -120,10 +123,15 @@ fun KereApp(m: KereModel) {
                 PageHost(m)
                 ToastHost(m)
             }
-            if (m.locked) LockScreen(m)
+            // The lock is there at once, so nothing shows behind it. When it opens, it lifts away.
+            AnimatedVisibility(
+                m.locked, enter = EnterTransition.None,
+                exit = if (calm) ExitTransition.None else fadeOut(tween(240)) + scaleOut(tween(320), targetScale = 1.07f),
+            ) { LockScreen(m) }
         }
     }
-    BackHandler(enabled = m.panel != null || m.pages.size > (if (m.store.settings.setupDone) 0 else 1) || m.map != null || m.tab != Tab.HOME) { m.onBack() }
+    // While locked, Back leaves Kere and changes nothing underneath.
+    BackHandler(enabled = !m.locked && (m.panel != null || m.pages.size > (if (m.store.settings.setupDone) 0 else 1) || m.map != null || m.tab != Tab.HOME)) { m.onBack() }
 }
 
 @Composable
@@ -355,7 +363,7 @@ fun PageFrame(
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 36.dp), content = body)
-        if (foot != null) Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = foot)
+        if (foot != null) Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = foot)
     }
 }
 
@@ -383,19 +391,6 @@ private fun ToastHost(m: KereModel) {
                 if (t.before != null) Box(Modifier.press("Undo") { m.undo() }.heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { BasicText("Undo", style = Type.link.copy(color = Ink.undo)) }
             }
         }
-    }
-}
-
-/** Covers everything until the owner proves who they are. Shown only when the lock is turned on. */
-@Composable
-private fun LockScreen(m: KereModel) {
-    fun ask() = m.device.unlock { ok -> if (ok) m.locked = false }
-    LaunchedEffect(Unit) { ask() }
-    Column(Modifier.fillMaxSize().background(Ink.paper).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }.windowInsetsPadding(systemBars).padding(20.dp), verticalArrangement = Arrangement.Center) {
-        T("Kere is locked", Type.title)
-        Hint("Use your fingerprint, face or phone PIN.")
-        Gap(20.dp)
-        MainButton("Unlock") { ask() }
     }
 }
 

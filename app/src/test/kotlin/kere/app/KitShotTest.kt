@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import kere.app.ui.*
 import kere.money.Category
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,5 +57,30 @@ class KitShotTest {
         compose.shot("kit")
         dark = true
         compose.shot("kit-dark")
+    }
+
+    /** The buttons by themselves, at rest and held down. Run with -Dshots=buttons. */
+    @Test fun buttons() {
+        if ("buttons" !in System.getProperty("shots").orEmpty()) return
+        compose.setContent {
+            val all = @androidx.compose.runtime.Composable { dark: Boolean ->
+                Column(Modifier.background(if (dark) Ink.ink else Ink.paper).padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                    MainButton(if (dark) "Continue " else "Continue") {}
+                    MainButton(if (dark) "Add ₹250 " else "Add ₹250") {}
+                    MainButton("Delete everything", danger = true) {}
+                    MainButton("Unlock", enabled = false) {}
+                    QuietButton(if (dark) "Not now " else "Not now") {}
+                    ItemRow("Electricity", "22 Jan, in 3 days", "₹2,300", trailing = { SideButton("Mark paid") {} })
+                    ItemRow("Ramesh Kirana", "Groceries, Home", "₹720", dot = Category.GROCERIES.colour(), onClick = {})
+                    LinkButton("See all payments") {}
+                }
+            }
+            Column { all(false); OnInk { all(true) } }
+        }
+        compose.shot("buttons")
+        compose.mainClock.autoAdvance = false
+        fun hold(text: String, x: Float) = compose.onNode(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction()).performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * 0.5f)) }
+        hold("Continue", 0.3f); compose.mainClock.advanceTimeBy(200); compose.shot("buttons-held-1")
+        compose.mainClock.autoAdvance = true; compose.waitForIdle()
     }
 }

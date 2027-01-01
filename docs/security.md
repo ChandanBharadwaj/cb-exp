@@ -40,7 +40,7 @@ Several items on the list protect a login or a server; those are marked "does no
 8. Passwords and tokens: Kere has none. The one thing in ordinary preferences is the time the last notification was seen.
 9. The record: see above. SQLCipher does not apply, because there is no database.
 10. Android's cloud backup and device transfer are off (`allowBackup`, `fullBackupContent`, `dataExtractionRules`). Nothing is written to shared storage except a backup or export the owner saves, in a place they choose.
-11. Screenshots and recent apps: hidden by default (Settings, Privacy and lock). Only the launcher screen and the notification listener are open to other apps, and the listener can be bound only by Android itself.
+11. Screenshots and recent apps: hidden by default (Settings, Privacy and lock), and always while there is a password. Only the launcher screen and the notification listener are open to other apps, and the listener can be bound only by Android itself.
 
 **Network**
 
@@ -57,8 +57,43 @@ Several items on the list protect a login or a server; those are marked "does no
 19. What a map request holds: the numbers of one map square, and a fixed app name. No position, no identifier, no amount. Place names come from the phone's own map service, which is sent one position. "Open in Maps" hands one position to the map app the owner picks, and only on a tap. Exact positions are deleted after 120 days and are never in a backup or export. Nothing is written to the log.
 20. Location permission: precise, and "all the time", because the owner asked for the place to be saved when an alert arrives and one shop must be told from the next. Kere works with it off.
 
+## The password and the fingerprint
+
+Added after the review, at the owner's request. Kere can be locked with a password of its own, and then opened
+with a fingerprint or face as well.
+
+- **What is kept.** Never the password: a salted PBKDF2-HMAC-SHA256 hash, 310,000 rounds, in a file of its own
+  (`lock.bin`), locked with the same Keystore key as the record (`data/Gate.kt`). It is not in the record, so it
+  is never in a backup, and a restore or an undo cannot change it.
+- **Wrong tries.** Four are free. After the fifth, each new try waits: 30 seconds, 1 minute, 5 minutes, then
+  15 minutes each. The count is saved before the answer is given, and the wait starts again in full whenever Kere
+  starts, so closing Kere, restarting the phone or changing the clock does not shorten it.
+- **Fingerprint or face.** Kere does not take the phone's word that a finger matched. A random key is locked away
+  under a second Keystore key that only a strong (class 3) fingerprint or face releases, and Kere opens only when
+  that same key comes back (`MainActivity.bioOpen`). Android destroys that Keystore key when a fingerprint or face
+  is added to the phone, so someone who knows the phone's PIN cannot add their own finger and walk in: Kere then
+  asks for the password and turns the fingerprint off.
+- **When it locks.** Every time Kere leaves the screen. The one exception is choosing a file or a place to save,
+  which Kere itself started, for up to two minutes.
+- **While locked.** Nothing under the lock screen can be seen, touched or read by a screen reader. Recent apps
+  and screenshots are blocked. Alerts are still counted in the background.
+- **Forgotten password.** It cannot be shown or reset, by anyone. The lock screen offers one way out: delete
+  everything on the phone, then restore a backup. There is no server and no second secret to fall back on, and
+  falling back on the phone's PIN would make the password worth no more than the PIN.
+- **What it does not do.** The password decides who may look at Kere. It is not the key to the file, because
+  alerts are saved while Kere is locked. Someone with root on the unlocked phone is stopped by neither.
+
+- **Typing it.** The field shows dots, cannot be copied or cut, and hands dots, never the password, to a screen
+  reader or any other app that reads the screen. The keyboard is told not to suggest or learn it.
+- **Android's fingerprint sheet** is only ever put up while Kere itself is in front.
+
+To check: `GateTest` and `LockTest`. On an emulator with a real enrolled fingerprint, the release build unlocked
+with it, refused a finger that was not enrolled, and after a second fingerprint was added to the phone it refused
+the fingerprint and asked for the password.
+
 ## Left for the owner
 
 - **Sign with your own key** (README, Signing). Until then a release is signed with the build computer's debug key. It installs and works, but another computer cannot build an update for it.
 - **A saved backup is not locked.** It is a plain file so that it can be read on any phone. Keep it somewhere private. A password-locked backup can be added if wanted.
-- **The phone's screen lock** is what protects the Keystore key and Kere's own lock. Without one, both are open to whoever holds the phone.
+- **The phone's screen lock** still matters: it protects the Keystore keys, and the fingerprint needs it.
+- **Do not forget Kere's password**, and keep a backup. Without the password the only way in is to start again.

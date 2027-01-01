@@ -2,6 +2,8 @@ package kere.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,7 +12,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -54,8 +60,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -87,6 +100,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kere.money.grouped
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.max
 
 /** True inside the dark panels, so the same parts pick colours that can be read there. */
 val LocalDark = compositionLocalOf { false }
@@ -124,35 +140,135 @@ fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier,
 @Composable fun Label(text: String, modifier: Modifier = Modifier) = T(text, Type.label, modifier.padding(top = 18.dp, bottom = 2.dp))
 @Composable fun Gap(height: Dp = 12.dp) = Spacer(Modifier.height(height))
 
-/** Makes anything a button: it dips under the finger and springs back. Targets are at least 48 dp. */
+/**
+ * What every press in Kere shows: ink that blooms from under the finger and soaks away.
+ * It is drawn over the thing pressed, and kept inside [shape].
+ */
+private class InkWash(private val color: Color, private val shape: Shape, private val calm: Boolean) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = WashNode(interactionSource, color, shape, calm)
+    override fun equals(other: Any?) = other is InkWash && other.color == color && other.shape == shape && other.calm == calm
+    override fun hashCode() = 31 * (31 * color.hashCode() + shape.hashCode()) + calm.hashCode()
+}
+
+private class WashNode(private val source: InteractionSource, private val color: Color, private val shape: Shape, private val calm: Boolean) : Modifier.Node(), DrawModifierNode {
+    private val spread = Animatable(0f)
+    private val strength = Animatable(0f)
+    private var at = Offset.Unspecified
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            source.interactions.collect { what ->
+                when (what) {
+                    is PressInteraction.Press -> {
+                        at = what.pressPosition
+                        strength.snapTo(1f)
+                        // With less movement the ink is simply there, and then not.
+                        spread.snapTo(if (calm) 1f else 0f)
+                        if (!calm) launch { spread.animateTo(1f, tween(460, easing = FastOutSlowInEasing)) }
+                    }
+                    is PressInteraction.Release, is PressInteraction.Cancel -> launch { strength.animateTo(0f, tween(if (calm) 0 else 380)) }
+                }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val now = strength.value
+        if (now <= 0f || !at.isSpecified || size.minDimension <= 0f) return
+        val reach = hypot(max(at.x, size.width - at.x), max(at.y, size.height - at.y))
+        val radius = (reach * (0.2f + 0.8f * spread.value)).coerceAtLeast(1f)
+        val ink = color.copy(alpha = color.alpha * now)
+        clipPath(Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@draw)) }) {
+            drawCircle(Brush.radialGradient(0f to ink, 0.7f to ink.copy(alpha = ink.alpha * 0.8f), 1f to Color.Transparent, center = at, radius = radius), radius, at)
+        }
+    }
+}
+
+/** The ink a press leaves on this ground when nothing else is said. */
+@Composable private fun washOnGround(): Color = if (LocalDark.current) Color.White.copy(alpha = 0.15f) else Ink.ink.copy(alpha = 0.075f)
+
+/** Shows the ink bloom for presses that [source] reports. For a button whose coloured part is smaller than its touch target. */
 @Composable
-fun Modifier.press(label: String? = null, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val size by animateFloatAsState(if (pressed && !LocalCalm.current) 0.955f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "press")
-    return this.graphicsLayer { scaleX = size; scaleY = size; alpha = if (enabled) 1f else 0.45f }
-        .clickable(source, null, enabled, null, role, onClick)
+fun Modifier.inkWash(source: InteractionSource, shape: Shape, color: Color = washOnGround()): Modifier {
+    val calm = LocalCalm.current
+    return indication(source, remember(color, shape, calm) { InkWash(color, shape, calm) })
+}
+
+/**
+ * Makes anything a button: it dips under the finger, ink blooms from the touch, and it springs back.
+ * Targets are at least 48 dp. [squash] is for the large buttons, which spread a little as they are pushed down,
+ * the way something soft does. [wash] is the colour of the ink; transparent leaves it out.
+ */
+@Composable
+fun Modifier.press(
+    label: String? = null, enabled: Boolean = true, role: Role = Role.Button, shape: Shape = CircleShape, wash: Color = Color.Unspecified,
+    squash: Boolean = false, source: MutableInteractionSource? = null, onClick: () -> Unit,
+): Modifier {
+    val presses = source ?: remember { MutableInteractionSource() }
+    val pressed by presses.collectIsPressedAsState()
+    val calm = LocalCalm.current
+    val dip by animateFloatAsState(if (pressed && !calm) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "press")
+    val ink = if (wash == Color.Unspecified) washOnGround() else wash
+    val bloom = remember(ink, shape, calm) { if (ink.alpha == 0f) null else InkWash(ink, shape, calm) }
+    return this.graphicsLayer {
+        if (squash) { scaleX = 1f + 0.012f * dip; scaleY = 1f - 0.07f * dip } else { scaleX = 1f - 0.045f * dip; scaleY = scaleX }
+        alpha = if (enabled) 1f else 0.45f
+    }
+        .clickable(presses, bloom, enabled, null, role, onClick)
         // A button that is only a drawing is read out by its label.
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
 }
 
+/** Buttons that take the owner onward carry an arrow. */
+private fun goesOn(text: String) = text.startsWith("Continue") || text.startsWith("Go to") || text.startsWith("Set up") || text == "Next"
+
+/**
+ * The one main action of a screen. It stands a little off the page, sinks and spreads under the finger,
+ * and ink blooms where it was touched. A button that moves on has an arrow that leans forward as it is pressed.
+ */
 @Composable
-fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, arrow: Boolean = !danger && goesOn(text), onClick: () -> Unit) {
     val dark = LocalDark.current
+    val calm = LocalCalm.current
+    val presses = remember { MutableInteractionSource() }
+    val pressed by presses.collectIsPressedAsState()
+    val sink by animateFloatAsState(if (pressed && !calm) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "sink")
     val ground = when { danger -> Ink.warn; dark -> Color.White; else -> Ink.ink }
+    // Lit a little from above, so it reads as something to push and not as a bar.
+    val lit = when { danger -> Color(0xFFE64A2E); dark -> Color.White; else -> Color(0xFF2B2D3A) }
+    val onIt = if (dark && !danger) Ink.ink else Color.White
     Box(
-        modifier.fillMaxWidth().press(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).background(ground, Poured).padding(horizontal = 20.dp),
+        modifier.fillMaxWidth()
+            .graphicsLayer {
+                translationY = sink * 2.dp.toPx()
+                shadowElevation = if (enabled && !dark) (9f - 7f * sink).dp.toPx() else 0f
+                shape = Poured; clip = false
+                ambientShadowColor = Ink.ink; spotShadowColor = Ink.ink
+            }
+            .press(enabled = enabled, shape = Poured, wash = onIt.copy(alpha = if (onIt == Color.White) 0.16f else 0.1f), squash = true, source = presses, onClick = onClick)
+            .heightIn(min = 58.dp).background(Brush.verticalGradient(listOf(lit, ground)), Poured),
         contentAlignment = Alignment.Center,
-    ) { BasicText(text, style = Type.button.copy(color = if (dark && !danger) Ink.ink else Color.White, textAlign = TextAlign.Center)) }
+    ) {
+        BasicText(text, Modifier.padding(horizontal = if (arrow) 58.dp else 22.dp, vertical = 8.dp), style = Type.button.copy(color = onIt, textAlign = TextAlign.Center))
+        if (arrow) Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).size(40.dp).graphicsLayer { translationX = sink * 5.dp.toPx() }) {
+            drawCircle(onIt)
+            val w = 2.4.dp.toPx(); val y = size.height / 2
+            drawLine(ground, Offset(size.width * .3f, y), Offset(size.width * .7f, y), w, StrokeCap.Round)
+            drawLine(ground, Offset(size.width * .54f, size.height * .33f), Offset(size.width * .7f, y), w, StrokeCap.Round)
+            drawLine(ground, Offset(size.width * .54f, size.height * .67f), Offset(size.width * .7f, y), w, StrokeCap.Round)
+        }
+    }
 }
 
 /** The small dark button at the end of a row, such as "Mark paid". */
 @Composable
 fun SideButton(text: String, label: String = text, onClick: () -> Unit) {
     val dark = LocalDark.current
-    Box(Modifier.press(label, onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+    val presses = remember { MutableInteractionSource() }
+    Box(Modifier.press(label, wash = Color.Transparent, source = presses, onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
         BasicText(
-            text, Modifier.background(if (dark) Color.White else Ink.ink, PouredSmall).padding(horizontal = 15.dp, vertical = 10.dp),
+            text, Modifier.inkWash(presses, PouredSmall, if (dark) Ink.ink.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.2f)).background(if (dark) Color.White else Ink.ink, PouredSmall).padding(horizontal = 15.dp, vertical = 10.dp),
             Type.label.copy(color = if (dark) Ink.ink else Color.White), maxLines = 1,
         )
     }
@@ -165,10 +281,12 @@ fun LinkButton(text: String, modifier: Modifier = Modifier, bad: Boolean = false
     }
 }
 
-/** The quiet second choice under a main button, such as "Skip". */
+/** The second choice under a main button, such as "Skip": the same shape, lying flat on the page. */
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().press(onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { T(text, Type.link, color = softOnGround()) }
+    Box(Modifier.fillMaxWidth().press(shape = Poured, squash = true, onClick = onClick).heightIn(min = 52.dp).background(wellOnGround(), Poured).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+        T(text, Type.link, color = onGround(), align = TextAlign.Center)
+    }
 }
 
 /** An ink blot in a category's colour. [scale] lets a list show size by amount. */

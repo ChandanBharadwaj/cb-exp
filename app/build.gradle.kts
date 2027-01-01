@@ -20,8 +20,8 @@ android {
         applicationId = "kere.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.1"
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("owner") {

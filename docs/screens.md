@@ -100,3 +100,17 @@ This list replaces the screens in section 10 of [spec.md](spec.md). The rules fo
 
 - The battery steps for each phone brand are from general knowledge.
 - The names of Android's own settings can differ by version.
+
+## Added in the app
+
+These were added after the prototype, and are only in the app.
+
+| Screen | Link name | Opened from |
+|---|---|---|
+| Lock Kere? | `set-lock` | Setup, after "Save where you pay" |
+| Kere is ready | `all-set` | Setup, the last step, after "Try it once" |
+| Set, change or turn off the password | `password` | "Lock Kere?" in setup, and Privacy and lock |
+| Kere is locked | none | Whenever Kere opens while there is a password |
+| Forgot the password | none | Kere is locked |
+
+Setup is now 13 steps. The welcome screen also says that Kere starts from today, and offers "I have a backup from before".

@@ -66,7 +66,7 @@ import java.time.ZoneId
 
 private val SETUP = listOf(
     "welcome", "alerts-access", "keep-running", "bank-emails", "set-income", "set-savings",
-    "set-bills", "set-festivals", "spent-so-far", "set-places", "test-payment",
+    "set-bills", "set-festivals", "spent-so-far", "set-places", "set-lock", "test-payment", "all-set",
 )
 private const val BEFORE_KERE = "Spent before Kere"
 
@@ -86,6 +86,8 @@ fun SetupPage(m: KereModel, page: Page) {
         "set-festivals" -> SetFestivals(m)
         "spent-so-far" -> SpentSoFar(m)
         "set-places" -> SetPlaces(m)
+        "set-lock" -> SetLock(m)
+        "all-set" -> AllSet(m)
         else -> TestPayment(m)
     }
 }
@@ -105,7 +107,10 @@ private fun Step(m: KereModel, id: String, title: String, foot: @Composable Colu
 private fun KereModel.after(id: String) = if (store.settings.setupDone) back() else open(SETUP[SETUP.indexOf(id) + 1])
 
 @Composable
-private fun Welcome(m: KereModel) = Step(m, "welcome", "Welcome to Kere", foot = { MainButton("Set up Kere") { m.after("welcome") } }) {
+private fun Welcome(m: KereModel) = Step(m, "welcome", "Welcome to Kere", foot = {
+    MainButton("Set up Kere") { m.after("welcome") }
+    if (!m.store.settings.setupDone) QuietButton("I have a backup from before") { m.open("restore") }
+}) {
     Lead("One number tells you how much you can still spend this month.")
     Steps(
         listOf(
@@ -114,8 +119,13 @@ private fun Welcome(m: KereModel) = Step(m, "welcome", "Welcome to Kere", foot =
             "Once a month, your sheet checks it" to "You upload the rows from your statements.",
         ),
     )
+    H2("It starts from today")
+    Hint("Kere has read nothing yet, and it cannot see alerts or messages from before now. Setup asks what you have spent this month so far.")
     H2("Your money stays on this phone")
-    Hint("Only a location goes online, for the map and place names, and only if you allow it.")
+    Hint("Only a location goes online, for the map and place names, and only if you allow it. If you remove Kere, everything it holds is removed with it.")
+    Gap(18.dp)
+    T("Setup takes about five minutes.", Type.label)
+    Hint("Kere asks for one thing at a time, and says why. Most steps can be left for later.")
 }
 
 @Composable
@@ -352,7 +362,7 @@ private fun SetPlaces(m: KereModel) {
         when {
             !on -> {
                 MainButton("Turn it on") { ask.turnOn() }
-                MainButton("Not now") { m.edit { withSettings { copy(trackPlaces = false) } }; m.after("set-places") }
+                QuietButton("Not now") { m.edit { withSettings { copy(trackPlaces = false) } }; m.after("set-places") }
             }
             ask.access.value == PlaceAccess.WHILE_OPEN -> {
                 MainButton("Allow all the time") { ask.ask() }
@@ -375,6 +385,41 @@ private fun SetPlaces(m: KereModel) {
     }
 }
 
+/** The password is offered during setup, because a money app is best locked before anything is in it. */
+@Composable
+private fun SetLock(m: KereModel) {
+    val on = m.gate.on
+    Step(m, "set-lock", "Lock Kere?", foot = {
+        if (on) MainButton("Continue") { m.after("set-lock") }
+        else {
+            MainButton("Set a password") { m.open("password") }
+            QuietButton("Not now") { m.after("set-lock") }
+        }
+    }) {
+        Lead("Anyone who can open this phone can open Kere. A password of its own stops that.")
+        if (on) {
+            Landing {
+                NoteBox {
+                    T("Kere is locked with your password", Type.label)
+                    Hint("It asks each time it opens.")
+                }
+                FingerprintSwitch(m)
+            }
+        } else {
+            Steps(
+                listOf(
+                    "A password only for Kere" to "Not your phone PIN. Someone who knows the PIN still cannot open Kere.",
+                    "Then your fingerprint or face, if you like" to "So you do not type it each time.",
+                ),
+            )
+            T("Kere cannot show the password or reset it.", Type.label)
+            Hint("If you forget it, the only way back in is to delete everything on this phone and restore a backup.")
+        }
+        Gap()
+        Hint("You can set, change or turn this off later in Settings, under Privacy and lock.")
+    }
+}
+
 @Composable
 private fun TestPayment(m: KereModel) {
     val opened = rememberSaveable { m.device.now() }
@@ -382,10 +427,7 @@ private fun TestPayment(m: KereModel) {
     val arrived = m.store.alerts.filter { it.at >= opened }.sortedByDescending { it.at }.take(5)
     val counted = arrived.any { it.result == AlertResult.COUNTED || it.result == AlertResult.MERGED }
     Step(m, "test-payment", "Try it once", foot = {
-        MainButton(if (counted) "Go to Home" else "Finish") {
-            m.edit { withSettings { copy(setupDone = true, startedDay = startedDay ?: m.today.toEpochDay()) } }
-            m.closePages()
-        }
+        MainButton(if (m.store.settings.setupDone) "Done" else if (counted) "Continue" else "Continue without trying") { m.after("test-payment") }
     }) {
         Lead("Make a small payment, such as ₹10 to someone, or wait for your next one. What arrives will show here.")
         when {
@@ -398,10 +440,37 @@ private fun TestPayment(m: KereModel) {
             }
             arrived.isEmpty() -> {
                 Waiting("Waiting for an alert")
-                Hint("It can take a minute. You can finish now: Kere keeps reading after this.")
+                Hint("It can take a minute. You can go on now: Kere keeps reading after this.")
             }
             else -> for (alert in arrived) key(alert.id) { Landing { Arrived(m, alert) } }
         }
+    }
+}
+
+/** The last step: where things are, so the first look at Home makes sense. */
+@Composable
+private fun AllSet(m: KereModel) {
+    val reading = checkedOnResume { m.device.alertsAllowed() }
+    Step(m, "all-set", "Kere is ready", foot = {
+        MainButton("Go to Home") {
+            m.edit { withSettings { copy(setupDone = true, startedDay = startedDay ?: m.today.toEpochDay()) } }
+            m.closePages()
+        }
+    }) {
+        Lead(if (reading.value) "From now on, each payment alert is counted by itself." else "Kere cannot read payment alerts yet. Until you turn that on, add payments by hand.")
+        H2("Where things are", top = 10.dp)
+        Steps(
+            listOf(
+                "Home" to "The number on top is what you can still spend this month. Savings, bills and festivals are already taken off.",
+                "Spending" to "Where the money went, by category or by place.",
+                "Bills" to "What is still due, what is paid, and the next festival.",
+                "Payments" to "Every payment. Add cash here, and upload your sheet once a month.",
+            ),
+        )
+        H2("When Kere is not sure")
+        Hint("It asks on Home, with one question and a few answers to tap. Nothing is counted wrongly in the meantime.")
+        H2("To change anything")
+        Hint("Settings is the round button at the top right of every tab.")
     }
 }
 

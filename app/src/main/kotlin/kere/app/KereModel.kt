@@ -10,6 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kere.app.data.Balances
 import kere.app.data.ImportPlan
+import kere.app.data.Checked
+import kere.app.data.Gate
 import kere.app.data.Repo
 import kere.importer.RowError
 import kere.importer.SheetRow
@@ -78,13 +80,30 @@ interface Device {
     fun openMaps(lat: Double, lon: Double, label: String)
     fun buzz()
     fun canLock(): Boolean
-    /** Shows the phone's fingerprint, face or PIN check. */
+    /** Shows the phone's fingerprint, face or PIN check. Only for a lock that was turned on before Kere had its own password. */
     fun unlock(done: (Boolean) -> Unit)
+    /** Whether this phone has a fingerprint or face set up that Android counts as strong. */
+    fun canBiometric(): Boolean
+    /** Asks for a fingerprint or face, then locks [secret] with a key that only one of them opens. null if that did not happen. */
+    fun bioClose(secret: ByteArray, done: (ByteArray?) -> Unit)
+    /** Asks for a fingerprint or face, and opens what [bioClose] made. */
+    fun bioOpen(blob: ByteArray, done: (Bio) -> Unit)
+    /** Throws away the key that a fingerprint or face opens. */
+    fun bioForget()
     fun hideInRecents(hide: Boolean)
     /** One map picture, or null without a connection. Called off the main thread. */
     fun tile(url: String): ByteArray?
     /** Removes what the phone keeps outside the record: saved map pictures, and with [everything] also reminders on screen and the time of the last notification. */
     fun forget(everything: Boolean)
+}
+
+/** What came of asking for a fingerprint or face. */
+sealed interface Bio {
+    class Opened(val secret: ByteArray) : Bio
+    /** Not recognised, or the owner backed out. */
+    data object No : Bio
+    /** A fingerprint or face was added or removed on the phone since this was set up, so the key is gone for good. */
+    data object Changed : Bio
 }
 
 /** The steps of one sheet upload, kept while the owner moves between its pages. */
@@ -103,7 +122,7 @@ class UploadDraft {
     var roomBefore by mutableStateOf(0L)
 }
 
-class KereModel(val repo: Repo, val device: Device) : ViewModel() {
+class KereModel(val repo: Repo, val device: Device, val gate: Gate) : ViewModel() {
     var store by mutableStateOf(repo.store)
         private set
     var today by mutableStateOf(device.today())
@@ -116,7 +135,8 @@ class KereModel(val repo: Repo, val device: Device) : ViewModel() {
     var map by mutableStateOf<MapAt?>(null)
     var toast by mutableStateOf<Toast?>(null)
         private set
-    var locked by mutableStateOf(repo.store.settings.lock)
+    /** True while the lock screen covers everything. */
+    var locked by mutableStateOf(gate.on || repo.store.settings.lock)
 
     /** An amount being tried on Home or typed in Add, in paise. It is taken off the number on top. */
     var ghost by mutableStateOf(0L)
@@ -153,7 +173,76 @@ class KereModel(val repo: Repo, val device: Device) : ViewModel() {
         repo.wipe()
         store = repo.store
         toast = null
+        gate.clear()
+        device.bioForget()
         device.forget(everything = true)
+    }
+
+    /** Deletes everything and goes back to the first screen of setup. */
+    fun deleteEverything() {
+        wipe()
+        locked = false
+        device.hideInRecents(store.settings.hideInRecents)
+        closePages(); closePanel(); map = null
+        go(Tab.HOME)
+        open("welcome")
+        say("Everything was deleted from this phone.")
+    }
+
+    // ── The password ──
+
+    /** Tries the typed password on the lock screen. Returns null when Kere opened or must wait, or what to tell the owner. */
+    suspend fun unlockWith(password: String): String? = when (gate.check(password)) {
+        Checked.Right -> { locked = false; null }
+        is Checked.Wrong -> "That is not the password."
+        is Checked.Wait -> null
+        Checked.Unreadable -> CANNOT_CHECK
+    }
+
+    /**
+     * Sets, changes or turns off the password. [current] is needed once there is one. [fresh] is the new
+     * password, or null to turn it off. Returns null when done, or what to tell the owner.
+     */
+    suspend fun setPassword(current: String, fresh: String?): String? {
+        if (gate.on) when (gate.check(current)) {
+            Checked.Right -> Unit
+            is Checked.Wrong -> return "That is not the current password."
+            is Checked.Wait -> return ""
+            Checked.Unreadable -> return CANNOT_CHECK
+        }
+        if (fresh == null) {
+            gate.clear()
+            device.bioForget()
+        } else if (!gate.set(fresh)) return "The phone could not save the password. Nothing has changed."
+        device.hideInRecents(store.settings.hideInRecents)
+        return null
+    }
+
+    /** Asks for a fingerprint or face on the lock screen. [tell] gets a line for the owner when it can no longer be used. */
+    fun unlockByBiometric(tell: (String) -> Unit) {
+        val blob = gate.bioBlob() ?: return
+        device.bioOpen(blob) { answer ->
+            when (answer) {
+                is Bio.Opened -> if (gate.bioMatches(answer.secret)) locked = false
+                Bio.Changed -> { turnOffBiometric(); tell("The fingerprints or face on this phone have changed, so Kere needs the password. You can turn the fingerprint back on in Settings.") }
+                Bio.No -> Unit
+            }
+        }
+    }
+
+    /** Lets a fingerprint or face open Kere from now on. [done] says whether the phone agreed. */
+    fun turnOnBiometric(done: (Boolean) -> Unit) {
+        if (!gate.state.on) return done(false)
+        val secret = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        device.bioClose(secret) { blob ->
+            if (blob != null) gate.setBiometric(blob, secret)
+            done(blob != null)
+        }
+    }
+
+    fun turnOffBiometric() {
+        gate.dropBiometric()
+        device.bioForget()
     }
 
     /** Changes the data and says so, with Undo. */
@@ -195,3 +284,5 @@ class KereModel(val repo: Repo, val device: Device) : ViewModel() {
         else -> false
     }
 }
+
+private const val CANNOT_CHECK = "Kere could not check the password just now. Close Kere and open it again."

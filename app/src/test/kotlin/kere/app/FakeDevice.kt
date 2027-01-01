@@ -33,6 +33,16 @@ class FakeDevice(var time: Long = Sample.millis(Sample.today)) : Device {
     override fun canLock() = true
     override fun unlock(done: (Boolean) -> Unit) = done(true)
     override fun hideInRecents(hide: Boolean) = Unit
+    /** Time that only moves forward, as the lock counts its waits. */
+    var ticks = 0L
+    var fingerprint = true
+    /** What the next touch of the sensor does: the finger is known, not known, or the phone's fingerprints have changed. */
+    var finger = "known"
+    var bioKey = false
+    override fun canBiometric() = fingerprint
+    override fun bioClose(secret: ByteArray, done: (ByteArray?) -> Unit) { if (finger == "known") { bioKey = true; done(secret.reversedArray()) } else done(null) }
+    override fun bioOpen(blob: ByteArray, done: (Bio) -> Unit) = done(when { !bioKey || finger == "changed" -> Bio.Changed; finger == "known" -> Bio.Opened(blob.reversedArray()); else -> Bio.No })
+    override fun bioForget() { bioKey = false }
     var forgot = mutableListOf<Boolean>()
     override fun forget(everything: Boolean) { forgot += everything }
     /** What the map service would send. Nothing, unless a test gives pictures. */

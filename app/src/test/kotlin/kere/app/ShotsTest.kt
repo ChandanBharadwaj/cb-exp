@@ -30,6 +30,7 @@ class ShotsTest {
             }
         }
         val device = FakeDevice()
+        if (System.getProperty("store") == "fresh") store = kere.money.freshStore()
         if (System.getProperty("store") == "rich") { store = Rich.store; device.tiles = Rich::tile }
         val m = modelOf(store, device)
         // Some screens have an animation that never ends, so the clock is moved by hand.
@@ -53,6 +54,13 @@ class ShotsTest {
                     "bill", "edit-bill" -> m.open(name, m.store.bills.first { it.name == "Electricity" }.id.toString())
                     "festival" -> m.open(name, m.store.festivals.first { it.name == "Ugadi" }.id.toString())
                     "account" -> m.open(name, m.store.accounts.first().id.toString())
+                    "locked", "locked-finger", "privacy-on", "password-change", "set-lock-on" -> {
+                        // These are drawn as they look once a password is set.
+                        kotlinx.coroutines.runBlocking { m.gate.set("river-stone-42") }
+                        device.finger = "unknown"; device.bioKey = true
+                        if (name == "locked-finger" || name == "privacy-on" || name == "set-lock-on") m.gate.setBiometric(byteArrayOf(1), byteArrayOf(2))
+                        when (name) { "privacy-on" -> m.open("privacy"); "password-change" -> m.open("password"); "set-lock-on" -> m.open("set-lock"); else -> m.locked = true }
+                    }
                     else -> m.open(name.substringBefore(':'), name.substringAfter(':', ""))
                 }
             }

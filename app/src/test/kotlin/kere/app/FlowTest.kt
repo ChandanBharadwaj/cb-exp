@@ -75,7 +75,12 @@ class FlowTest {
         tap("Continue")                       // festivals: none
         tap("Skip")                           // spent so far
         tap("Not now")                        // places
-        tap("Finish")
+        sees("Lock Kere?")
+        tap("Not now")                        // password
+        tap("Continue without trying")        // test payment
+        sees("Kere is ready"); sees("Where things are")
+        assertFalse("Setup is not over until the last step", m.store.settings.setupDone)
+        tap("Go to Home")
         assertTrue(m.store.settings.setupDone)
         assertTrue(m.pages.isEmpty())
         val plan = m.store.plan(m.today.ym)!!
