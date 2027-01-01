@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kere design concepts</title>
+<meta name="claude:search" content="Five live 3D design concepts for Kere, a private money app, shown as working phone prototypes: blocks, a calendar in relief, an abacus, a ribbon and a stepwell. Tap a layer or spend money in each one, then compare strengths and risks. A design review or concept comparison page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=Familjen+Grotesk:wght@500;700&family=Rubik:wght@400..800&family=Syne:wght@500..800&family=Martel+Sans:wght@400;700;900&family=Schibsted+Grotesk:wght@400..900&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#14171c;color-scheme:light;font:17px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(36px,6vw,64px);line-height:1;letter-spacing:-.035em;font-weight:800;margin:0 0 16px;max-width:13ch}
+h2{font-size:clamp(36px,5vw,60px);line-height:1;letter-spacing:-.03em;margin:0 0 14px}
+p{margin:0 0 16px;max-width:60ch}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.in{max-width:1120px;margin:auto}
+.concept .in{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:clamp(28px,6vw,96px);align-items:center}
+.concept:nth-of-type(odd) .in{grid-template-columns:352px minmax(0,1fr)}.concept:nth-of-type(odd) .phone{order:-1}
+.lead{font-size:clamp(19px,2vw,23px);line-height:1.35;font-weight:500}
+dl{margin:22px 0 0;display:grid;gap:14px}dt{font-weight:800}dd{margin:2px 0 0;max-width:56ch}
+.phone{position:relative;width:min(352px,100%);aspect-ratio:352/750;border-radius:46px;overflow:hidden;border:7px solid #0d0f12;background:#0d0f12;margin:auto;touch-action:pan-y;user-select:none;cursor:grab;--ink:#14171c;--on:#fff;box-shadow:0 30px 60px -20px rgba(0,0,0,.45)}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%}
+.labels{position:absolute;inset:0;z-index:1;pointer-events:none}
+.label{position:absolute;left:0;top:0;white-space:nowrap;color:var(--ink);font-size:13px;line-height:1.2;visibility:hidden}
+.label i,.label b,.label small{display:block;font-style:normal}.label b{font-size:15px;font-weight:700}.label small{font-size:13px}
+.chip{background:var(--chip,#fff);color:var(--chipInk,#14171c);padding:5px 9px;border-radius:8px;text-align:left}
+.pill{background:#fff;padding:5px 10px;border-radius:10px;text-align:center;box-shadow:0 4px 10px rgba(20,40,60,.14)}.pill.dark{background:#14202b;color:#fff}.pill.hot{background:#ff4b3e;color:#14171c}
+.plain{text-align:center}.note{font-size:13px}.mini b{font-size:13px}
+.head{position:absolute;left:0;right:0;top:0;padding:34px 22px 22px;color:var(--ink);pointer-events:none;background:linear-gradient(var(--g) 78%,transparent)}
+.head b{display:block;font-size:54px;line-height:1;letter-spacing:-.04em;font-weight:800}.head span{display:block;font-size:17px;font-weight:600;margin-top:5px}.head small{display:block;font-size:14px;margin-top:2px}
+.phone button{font:inherit;border:0;cursor:pointer;min-height:44px;color:inherit;background:none}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;padding:0 8px 12px;color:var(--ink)}
+.tabs button{flex:1;font-size:13.5px;font-weight:600;padding:0}
+.pay{z-index:2;position:absolute;right:16px;bottom:66px;background:var(--ink)!important;color:var(--on)!important;border-radius:14px;padding:0 16px;font-size:14px!important;font-weight:700!important}
+button:focus-visible{outline:3px solid currentColor;outline-offset:-4px}
+/* Each concept has its own lettering and its own way to move between layers. */
+#blocks{background:#ffc414}#blocks .phone{--g:#ffc414;font-family:"Familjen Grotesk"}#blocks .head b{font-size:62px;font-weight:700}#blocks .tabs{gap:6px;padding:0 14px 16px}#blocks .tabs button{border-radius:12px;background:#ffffff80}#blocks [aria-selected=true]{background:#14171c!important;color:#fff}
+#days{background:#cfe3ee}#days .phone{--g:#cfe3ee;font-family:Archivo;--ink:#14202b}#days .head b{font-stretch:118%;font-weight:850;font-size:48px}#days .tabs{background:#fff;padding:6px 8px 12px}#days [aria-selected=true]{color:#d42a1e;font-weight:800}#days .pay{bottom:78px}
+#abacus{background:#12664f;color:#fff}#abacus .phone{--g:transparent;font-family:Rubik;--ink:#fff;--on:#0a3d30;--chip:#0a3d30;--chipInk:#fff}#abacus .head b{color:#ffd23f;font-weight:700;font-size:56px}#abacus .tabs{background:#0a3d30;padding-top:6px}#abacus [aria-selected=true]{box-shadow:inset 0 3px #ffd23f}#abacus .pay{bottom:74px;background:#ffd23f!important}#abacus .mini{color:#0a3d30;background:#fff;border-radius:6px;padding:2px 6px}
+#ribbon{background:#1b2430;color:#fff}#ribbon .phone{--g:#1b2430;font-family:Syne;--ink:#fff;--on:#1b2430}#ribbon .head b{font-weight:700;font-size:52px}#ribbon .tabs button{opacity:.75}#ribbon .tabs [aria-selected=true]{opacity:1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px;text-decoration-color:#ff3d2e}#ribbon .phone{border-color:#05080c}
+#stepwell{background:#ffcf9f}#stepwell .phone{--g:#ffcf9f;font-family:"Martel Sans";--ink:#4a130c;--on:#fff1e2}#stepwell .head b{font-weight:900;font-size:50px;line-height:1.15}#stepwell .head span{margin-top:-6px}#stepwell .tabs{gap:4px}#stepwell [aria-selected=true]{background:#4a130c!important;color:#fff1e2;border-radius:22px}#stepwell .plain,#days .plain{background:#fff1e2;padding:4px 8px;border-radius:8px}#days .plain{background:#fff}#ribbon .tabs{background:#1b2430}#stepwell .tabs{background:#ffcf9f;padding-top:8px}#blocks .tabs{background:#ffc414;padding-top:8px}.deep .pay{opacity:0;visibility:hidden}.pay{transition:opacity .2s}
+.rows{display:grid;margin-top:26px}.rows>div{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:20px;padding:16px 0;border-top:1px solid #d5d8dc;align-items:start}.rows strong{font-size:20px;letter-spacing:-.01em}.rows em{font-style:normal;color:#5a626b;font-size:14px;display:block}
+.pick{background:#14171c;color:#fff}
+.wait{color:#5a626b;font-size:15px}
+@media(max-width:860px){.concept .in,.concept:nth-of-type(odd) .in{grid-template-columns:minmax(0,1fr)}.concept:nth-of-type(odd) .phone{order:0}.rows>div{grid-template-columns:minmax(0,1fr);gap:6px}}
+</style></head><body>
+<header class="band"><div class="in"><h1>Five designs for Kere</h1>
+<p class="lead">Each phone is live. Tap a layer at the bottom or swipe sideways, and press Spend ₹500 to see a payment land.</p>
+<p>All five show the same made-up January and the same four layers, so only the idea changes. Each one is built in 3D and moves between layers without cutting to a new screen. Festivals, questions about payments and the month-end kolam are not drawn yet. I would design those in the concept you pick.</p></div></header>
+
+<section class="band concept" id="blocks"><div class="in"><div><h2>Blocks</h2><p class="lead">Your month is one solid stack. The black block on top is what you can still spend.</p>
+<dl><div><dt>How it moves</dt><dd>Going down pulls the stack apart, so each category becomes its own slab. Bills are a second stack below, and the ones still due float above it.</dd></div>
+<div><dt>Strongest at</dt><dd>A quick read. A thick black block means plenty left, and a thin one means slow down.</dd></div>
+<div><dt>Risk</dt><dd>It is the simplest picture here, so its charm depends on how good the materials and movement feel.</dd></div></dl></div><div class="phone"></div></div></section>
+
+<section class="band concept" id="days"><div class="in"><div><h2>Days</h2><p class="lead">Your month is a calendar you can look across. Every payment stands on the day it was made.</p>
+<dl><div><dt>How it moves</dt><dd>The payments lift off their days and regroup by category. Bills then rise on the dates they fall due.</dd></div>
+<div><dt>Strongest at</dt><dd>Showing when money goes. Heavy days, quiet weeks and due dates are all visible at once.</dd></div>
+<div><dt>Risk</dt><dd>The amount left is only in the number. The picture shows what was spent.</dd></div></dl></div><div class="phone"></div></div></section>
+
+<section class="band concept" id="abacus"><div class="in"><div><h2>Abacus</h2><p class="lead">One bead is ₹100 and one row is one day. What you see is exactly what you have.</p>
+<dl><div><dt>How it moves</dt><dd>Beads slide along their rods. Spending clears them from today’s row, and the spent ones come back sorted by category.</dd></div>
+<div><dt>Strongest at</dt><dd>Answering “can I afford this today?” You can count the answer.</dd></div>
+<div><dt>Risk</dt><dd>Bills are too large for ₹100 beads, so a bead has to stand for more on the lower layers.</dd></div></dl></div><div class="phone"></div></div></section>
+
+<section class="band concept" id="ribbon"><div class="in"><div><h2>Ribbon</h2><p class="lead">What is left is still on the roll. Everything you spent has come off it.</p>
+<dl><div><dt>How it moves</dt><dd>You follow the ribbon down as it splits into categories, each as wide as its share. Bills hang from a rail, with the ones due still curled up.</dd></div>
+<div><dt>Strongest at</dt><dd>Mood. It is the most elegant of the five and looks least like a finance app.</dd></div>
+<div><dt>Risk</dt><dd>The size of a roll is hard to judge, so you rely on the number. Good cloth is also the hardest to draw on a phone.</dd></div></dl></div><div class="phone"></div></div></section>
+
+<section class="band concept" id="stepwell"><div class="in"><div><h2>Stepwell</h2><p class="lead">You walk down through a carved well. The pool at the bottom is the money left.</p>
+<dl><div><dt>How it moves</dt><dd>Each layer is a place: the pool, a gallery with a doorway for each category, a hall with a column for each bill, and a floor of past months.</dd></div>
+<div><dt>Strongest at</dt><dd>Character. It keeps the meaning of Kere, a tank, and gives festivals a natural home.</dd></div>
+<div><dt>Risk</dt><dd>It is the closest to the lake you turned down, and the most work to finish well.</dd></div></dl></div><div class="phone"></div></div></section>
+
+<section class="band"><div class="in"><h2>Side by side</h2><div class="rows" id="rows"></div></div></section>
+<section class="band pick"><div class="in"><h2>I would build Abacus</h2><p class="lead">It is the only one where the picture and the number say exactly the same thing, and it needs no explaining.</p>
+<p>It is also light for a phone to draw, because every object is the same bead. Days is the close second. Its calendar could become the Months layer of Abacus.</p></div></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="engine.js"></script><script src="concepts.js"></script>
+<script>
+{
+  const rows = [["Blocks","Yes, by thickness","Good","Low"],["Days","Only from the number","Very good for dates","Medium"],["Abacus","Yes, you can count it","Very good","Low"],["Ribbon","Roughly, by roll size","Fair","High"],["Stepwell","Yes, by pool height","Good","High"]];
+  document.getElementById("rows").innerHTML = rows.map(r => `<div><strong>${r[0]}</strong><span><em>Shows what is left</em>${r[1]}</span><span><em>Explains the month</em>${r[2]}</span><span><em>Work to finish</em>${r[3]}</span></div>`).join("");
+  window.stages = {};
+  for (const id of Object.keys(CONCEPTS)) { const el = document.querySelector(`#${id} .phone`);
+    try { stages[id] = new Stage(el, CONCEPTS[id]); } catch (e) { console.error(id, e); el.innerHTML = '<p style="color:#fff;padding:40px 24px">This browser could not start 3D graphics.</p>'; } }
+}
+</script></body></html>
