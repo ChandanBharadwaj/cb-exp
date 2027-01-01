@@ -59,6 +59,8 @@ interface Device {
     /** Whether Android lets Kere read notifications. */
     fun alertsAllowed(): Boolean
     fun openAlertAccess()
+    /** When a notification of any kind was last seen, or null if none has been. */
+    fun lastNotificationAt(): Long?
     fun batteryUnrestricted(): Boolean
     fun openBatterySettings()
     fun openAppSettings()

@@ -305,11 +305,12 @@ fun Store.describe(place: Place): String {
     return "$far $way of ${anchor.name}"
 }
 
-/** Old alert text and exact positions are removed after 120 days. Place names stay. */
+/** Old alert text, left-out alerts and exact positions are removed after 120 days. Place names stay. */
 fun Store.cleanUp(now: Long): Store {
     val cut = now - KEEP_DAYS * DAY_MS
     return copy(
-        alerts = alerts.map { if (it.at < cut && it.body.isNotEmpty()) it.copy(body = "") else it },
+        // Alerts that were left out go entirely. Counted ones keep their record, without the text.
+        alerts = alerts.filterNot { it.at < cut && it.result == AlertResult.IGNORED }.map { if (it.at < cut && it.body.isNotEmpty()) it.copy(body = "") else it },
         payments = payments.map { if (it.spot != null && it.spot.at < cut) it.copy(spot = null) else it },
     ).tidyQuestions(now)
 }

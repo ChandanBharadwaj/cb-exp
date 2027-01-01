@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity(), Device {
 
     private val appSettings get() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
     override fun openAlertAccess() = start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), appSettings)
+    override fun lastNotificationAt() = kere.app.data.Heartbeat.lastAt(this)
     override fun batteryUnrestricted(): Boolean = getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
     @SuppressLint("BatteryLife")
     override fun openBatterySettings() = start(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")), appSettings)
@@ -178,6 +179,7 @@ class AppDevice(private val app: KereApplication) : Device {
     override fun brand() = Build.MANUFACTURER.lowercase()
     override fun alertsAllowed() = host?.alertsAllowed() ?: false
     override fun openAlertAccess() { host?.openAlertAccess() }
+    override fun lastNotificationAt() = kere.app.data.Heartbeat.lastAt(app)
     override fun batteryUnrestricted() = host?.batteryUnrestricted() ?: false
     override fun openBatterySettings() { host?.openBatterySettings() }
     override fun openAppSettings() { host?.openAppSettings() }

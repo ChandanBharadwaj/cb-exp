@@ -18,6 +18,7 @@ class AlertListener : NotificationListenerService() {
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        Heartbeat.beat(this, sbn.postTime)
         if (sbn.packageName == packageName || sbn.isOngoing) return
         val n = sbn.notification ?: return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -60,4 +61,21 @@ class AlertListener : NotificationListenerService() {
         if (text.isBlank() && title.isBlank()) return emptyList()
         return listOf(RawAlert(sbn.packageName, title, text, sbn.postTime, sbn.key))
     }
+}
+
+/** Remembers when any notification was last seen, so Home can say when reading seems to have stopped. Only the time is kept. */
+object Heartbeat {
+    private const val KEY = "lastNotificationAt"
+    private const val EVERY = 30 * 60_000L
+    @Volatile private var last = 0L
+
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences("heartbeat", android.content.Context.MODE_PRIVATE)
+
+    fun beat(context: android.content.Context, at: Long) {
+        if (at - last < EVERY) return
+        last = at
+        prefs(context).edit().putLong(KEY, at).apply()
+    }
+
+    fun lastAt(context: android.content.Context): Long? = maxOf(last, prefs(context).getLong(KEY, 0)).takeIf { it > 0 }
 }

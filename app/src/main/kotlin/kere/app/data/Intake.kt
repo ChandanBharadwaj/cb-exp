@@ -51,6 +51,10 @@ fun Store.takeAlert(alert: RawAlert, zone: ZoneId, label: String = alert.package
     val known = sources.find { it.packageName == alert.packageName }
     val reading = readAlert(alert, zone)
     if (reading is Reading.Dropped) return Taken(this)
+    // Only a bank or a payment app gets its non-payments kept for the owner to see. A chat message or a
+    // personal SMS that is not clearly a payment is never stored.
+    val trusted = known?.mode != SourceMode.ASK && known?.mode != SourceMode.IGNORE && defaultMode(alert) == Mode.COUNT
+    if (reading !is Reading.Payment && !trusted) return Taken(this)
     // An app is listed in Settings only once it has sent something that looked like money.
     val first = if (known == null && reading !is Reading.Ignored) copy(sources = sources + Source(alert.packageName, label, if (kind == SourceKind.OTHER) SourceMode.ASK else SourceMode.COUNT)) else this
     val mode = when (known?.mode) {

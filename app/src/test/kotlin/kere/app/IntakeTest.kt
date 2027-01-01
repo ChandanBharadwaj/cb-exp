@@ -133,4 +133,12 @@ class IntakeTest {
         assertEquals(QuestionType.BILL_MAYBE, s.openQuestions().single().type)
         assertEquals("it counts as spending until the owner says it is the bill", left - 3_600_00, s.monthState(today).roomPaise)
     }
+
+    @Test fun `a chat message or a personal text that is not a payment is never stored`() {
+        val s = Sample.store
+        assertEquals(s, s.take("com.whatsapp", "Amma", "I sent you the photos, did you see").store)
+        assertEquals(s, s.take("com.whatsapp", "Amma", "Call me when you are free").store)
+        assertEquals(s, s.take(sms, "Ravi", "Running late, start without me").store)
+        assertEquals(s, s.take(sms, "+919876543210", "You have won a prize, click here").store)
+    }
 }
