@@ -12,6 +12,10 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:p
 #app{position:relative;display:grid;grid-template-rows:var(--top) minmax(0,1fr);height:100dvh;background:#fff;overflow:clip;isolation:isolate}
 #stage{position:relative;background:#fff}
 #sum{position:absolute;left:20px;right:20px;bottom:10px}#sum b{display:block;font-size:58px;line-height:1;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums}#sum span{display:block;font-size:18px;font-weight:600;line-height:1.2;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gear{position:absolute;right:10px;bottom:38px;width:48px;height:48px;display:grid;place-items:center}#gear svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
+.pin{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:1.900;stroke-linejoin:round}.where{display:flex;gap:6px;align-items:flex-start}.where .pin{width:20px;height:20px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--well);border-radius:26px;padding:4px;margin:10px 0 8px}.pair button{min-height:44px;text-align:center;font-weight:650;border-radius:23px;transition:background-color .25s,color .25s}.pair [aria-pressed=true]{background:var(--ink);color:#fff}
+.steps{padding-left:24px;margin:8px 0 14px}.steps li{margin:9px 0}.steps b,.steps small{display:block}.steps b{font-weight:700}#sheet .find{color:#fff}#sheet .find::placeholder{color:#a9aebc}
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #view,.leaving{background:#fff;overflow-y:auto;overscroll-behavior:contain;padding:6px 20px 124px;touch-action:pan-y;overflow-anchor:none}#view{position:relative;z-index:2}
 .leaving{position:absolute;pointer-events:none;z-index:0}.leaving.over{z-index:3}.gone{position:absolute;pointer-events:none;margin:0!important;z-index:2}
@@ -48,7 +52,7 @@ nav .add{overflow:hidden;background:#ff3d1f;color:#0b0b10;width:60px;height:56px
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main id="app">
-<section id="stage" aria-label="Your month"><div id="sum"><b></b><span></span></div><div id="said" aria-live="polite"></div></section>
+<section id="stage" aria-label="Your month"><div id="sum"><b></b><span></span></div><button id="gear" data-do="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button><div id="said" aria-live="polite"></div></section>
 <div id="wash" aria-hidden="true"></div>
 <div id="view"></div>
 <nav aria-label="Main"><svg id="pool" aria-hidden="true"><path/></svg>
@@ -63,7 +67,7 @@ nav .add{overflow:hidden;background:#ff3d1f;color:#0b0b10;width:60px;height:56px
 <div id="toast" role="status"><span></span><button data-do="undo">Undo</button></div>
 </main>
 <aside id="notes"><h1>Your number, always on top</h1><p>Everything works, so please use it like the real app. The month is made up.</p>
-<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
+<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>At the end of Home, tap “Try a payment alert”. Kere uses the place to ask a better question.</li><li>In Spending, tap “By place”, then name a place.</li><li>See what is saved in Settings, top right.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
 <script src="motion.js"></script>
 <script src="app.js"></script>
 </body></html>

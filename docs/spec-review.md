@@ -31,6 +31,9 @@ with its formula: the sample month, float sizes, falls, ripples and the festival
 5. **No amount means dropped without saving**, but section 15 says an unreadable alert goes to Review.
 6. **Android 15 and later may hide the text** of notifications it thinks hold a code. Check this in the one-week test.
 
+7. **Is place reading good enough?** Nothing in Android's guide promises a position for a closed app each time. Decide
+   after the one-week test whether places are worth the background permission.
+
 ## To decide before step 3 (data)
 
 1. **Past bills cannot be kept.** Section 4 says bill changes affect only later months, but `bill` stores one

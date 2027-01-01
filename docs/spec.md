@@ -65,6 +65,7 @@ Festivals are lamps drifting closer. Payments that need an explanation arrive as
 7. Feel animated, layered and modern, with 3D elements and transitions between layers.
 8. Always show the numbers.
 9. Not look like a tracker app or generic AI design.
+10. Save where the phone was when a payment alert arrived. Added 1 January 2027.
 
 ### Decisions made so implementation is not blocked
 
@@ -156,6 +157,8 @@ Alert text is deleted after 120 days. Payments are never deleted automatically.
 | `statement_check` | id, batchId, accountId, from, to, openingPaise, closingPaise, differencePaise |
 | `source` | packageName (key), label, mode (`COUNT`, `ASK`, `IGNORE`) |
 | `setting` | name (key), value |
+| `place` | id, name (may be empty), latitude, longitude, createdAt |
+| `payment_place` | paymentId (key), placeId, latitude, longitude, accuracyMetres, takenAt. The last four are emptied after 120 days |
 
 If `dueDay` does not exist in a month, use that month's last day.
 
@@ -323,7 +326,41 @@ Compare with payments of the same amount and direction:
 
 When merging, fill empty fields and keep the better payee name. A merged alert has a "Count separately" action.
 
+### Step 5: save the place
+
+Off until the owner turns it on. It never delays or blocks a payment: save the payment first, then add the place.
+
+**Save a place only when all of these are true:**
+
+- The alert was counted, is money out, and is not linked to a bill
+- The alert is not from a sheet, a manual entry or an email
+- The payment was not online. Keep a list of online payees in the resource file, such as Swiggy, Amazon and Uber
+- The alert's own payment time, if it has one, is within 10 minutes of its arrival
+
+**Read the position**
+
+1. Use the last known position if it is under 2 minutes old and accurate to 100 m.
+2. Otherwise ask once with `LocationManager.getCurrentLocation`, and give up after 20 seconds. It needs Android 11. On Android 10, use only the last known position.
+3. If nothing arrives, or accuracy is worse than 200 m, save no place.
+4. If two alerts are merged, keep the place from the first.
+
+**Match it to a place**
+
+- Use the nearest saved place within 150 m. Otherwise make a new one with no name.
+- Describe an unnamed place by distance and direction from the nearest named one: "3 km south of Home".
+- If the owner gives two places the same name, join them.
+
+**What a place may do:** order the suggested answers to a question, group spending, and help search. It never sets a category by itself and never changes an amount.
+
+**Permissions:** `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION`. Alerts arrive while the app is closed, so "While using the app" is not enough. Ask for the first two, then for background access separately. From Android 11 that second step opens a settings page. Use the label from `getBackgroundPermissionOptionLabel()`.
+
+**No map and no street names.** Both need the internet. Android's `Geocoder` may also use the network, so never call it.
+
 ### Limits to show the owner honestly
+
+- A place is where the phone was, not where the shop is. Say "near Office", never "at".
+- Android limits how often a closed app gets its position, so some payments will have no place. Measure how many in build step 2.
+- The phone's own location service may use the internet to find its position. Kere itself sends nothing.
 
 - UPI apps may not notify you of your own payments. Bank alerts are more dependable.
 - From January 2027 HDFC stops SMS alerts for UPI payments of ₹500 or less, and ICICI does so for all electronic payments. Setup must ask the owner to turn on bank email alerts.
@@ -518,7 +555,7 @@ A question opens only when the answer would change a number or a category.
 | 1 | Two or one | Same amount and payee within 10 minutes, no references | "₹499 twice in 4 minutes. Two payments or one?" | Two, One |
 | 2 | Money in | Money in is uncategorised and at least ₹100 | "₹1,200 from Ravi. What is it?" | Paid back, Extra income, Refund, Own transfer |
 | 3 | Large | At least 3 times the category median, at least ₹1,000, and at least 5 earlier payments in that category | "₹8,499 at Croma. Will it repeat?" | One time, It repeats |
-| 4 | Unknown payee | Money out is uncategorised and at least ₹200 | "₹4,200 to Ramesh Kumar. What was it for?" | 4 suggested categories, Something else |
+| 4 | Unknown payee | Money out is uncategorised and at least ₹200 | "₹4,200 to Ramesh Kumar. What was it for?" With a place: "Your phone was near Office. You mostly pay for eating out there." | 3 suggested categories, most common at that place first, then Something else |
 
 **Rules**
 
@@ -681,7 +718,8 @@ One question per screen, each with **Back**. Only notification access and income
 6. Savings target
 7. Fixed bills: name, amount, due day, how often
 8. Festivals and targets
-9. Test: "Pay ₹10 to someone. We will show what arrives." It has a live list and "Do this later".
+9. "Save where you pay?" Explain it, then the two permission steps. "Not now" is as easy to tap as "Continue".
+10. Test: "Pay ₹10 to someone. We will show what arrives." It has a live list and "Do this later".
 
 If set up mid-month, ask "Spent so far this month, about how much?" Store the answer as one `MANUAL` payment dated the 1st, marked `oneTime`. Remove it automatically if an imported sheet covers that period.
 
@@ -1029,7 +1067,7 @@ Off by default, and each can be turned on separately: bill due tomorrow, festiva
 
 ## 14. Settings, privacy and backup
 
-**Settings:** income, savings, bills, festivals, accounts, alert sources, sound, vibration, reduced motion, notifications, app lock, backup, restore, export, delete all data.
+**Settings:** income, savings, bills, festivals, accounts, alert sources, save where I pay, delete all saved places, sound, vibration, reduced motion, notifications, app lock, backup, restore, export, delete all data.
 
 **Privacy**
 
@@ -1037,17 +1075,19 @@ Off by default, and each can be turned on separately: bill due tomorrow, festiva
 - Android cloud backup is off (`allowBackup="false"`).
 - Screen content is hidden in the app switcher. This can be turned off.
 - App lock with fingerprint, face or phone PIN is optional and off by default.
+- Places are off until turned on. Exact positions are deleted after 120 days and only the place name stays. Positions are never written to system logs.
+- "Forget this place" and "Delete all saved places" also delete the exact positions behind them.
 - OTP messages are never saved. No amount, payee or alert text is written to system logs.
 - Account names must not contain more than 6 digits in a row. The app refuses them, to keep full card and account numbers out.
 
 **Backup**
 
-- One JSON file, saved where the owner chooses. It holds every table and a format version.
+- One JSON file, saved where the owner chooses. It holds every table and a format version, but never a position, because the file is not locked. Places are saved by name only. After a restore, a named place gets its position again when the owner next confirms it.
 - Before saving, warn: "This file is not locked. Keep it somewhere private."
 - Restore checks the whole file first, then replaces everything in one step. If anything is wrong, current data stays unchanged.
 - Remind the owner if 30 days pass without a backup.
 
-**Export:** all payments as `.xlsx`, in the same five columns as the import plus Category and Note.
+**Export:** all payments as `.xlsx`, in the same five columns as the import plus Category and Note. Places are left out unless the owner ticks "Include place names".
 
 **Delete all data:** the owner must type DELETE.
 
@@ -1214,7 +1254,7 @@ Croma has no row, so it becomes `TO_CHECK`. Result: 3 matched, 2 added, 1 to che
 | Step | Build | Done when |
 |---|---|---|
 | 1 | Moving sample: Surface and the dive to Shallows, with sample data | The owner approves the look and feel on their own phone |
-| 2 | Alert test: listener and Review list only | Over one week, compared by hand, at least 90% of digital payments are captured. All misses are listed with a reason |
+| 2 | Alert test: listener, place reading and Review list only | The share of in-person payments with a correct place is measured and shown to the owner. Over one week, compared by hand, at least 90% of digital payments are captured. All misses are listed with a reason |
 | 3 | `money`, `data`, numbers view, setup | Every value in section 16 passes |
 | 4 | Sheet import and balance check | All import tests pass, and one real month matches its statements |
 | 5 | Surface and Shallows with real data | The owner uses it daily for two weeks |

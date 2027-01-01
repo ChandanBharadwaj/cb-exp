@@ -1,8 +1,9 @@
 // Kere prototype: money rules, screens and controls.
 const $ = q => document.querySelector(q), TODAY = 19, DAYS = 31, LEFT = DAYS - TODAY + 1, DONE = TODAY - 1;
-const COLOURS = { Groceries: "#00a76a", "Food delivery": "#ff3d1f", Shopping: "#2436ff", Transport: "#ffb300", "Eating out": "#ff5fa2", Health: "#00a8c6", Entertainment: "#96501f", Other: "#6b7487" };
+const COLOURS = { Groceries: "#00a76a", "Food delivery": "#ff3d1f", Shopping: "#2436ff", Transport: "#ffb300", "Eating out": "#ff5fa2", Health: "#00a8c6", Entertainment: "#96501f", Other: "#6b7487", Uncategorised: "#a3a9b5" }, TYPES = Object.keys(COLOURS).filter(c => c !== "Uncategorised");
 const P = (day, payee, cat, amt, i) => ({ id: i + 1, day, payee, cat, amt });
 let S = {
+  track: true, ask: null, places: [["home", "Home"], ["office", "Office"], ["indira", "Indiranagar"], ["p1", "", "3 km south of Home"], ["p2", "", "6 km north of Home"], ["p3", "", "2 km west of Home"]].map(([id, name, far]) => ({ id, name, far })),
   income: 120000, savings: 25000, festival: 4000, back: 0, asked: false, plans: {}, next: 26,
   bills: [["Rent", 28000, 1, 1], ["EMI", 9500, 5, 1], ["Maintenance", 3000, 5, 1], ["Broadband", 1000, 10, 1], ["Electricity", 2300, 22, 0], ["Insurance", 3500, 25, 0], ["Mobile", 700, 28, 0]].map(([name, amt, day, paid]) => ({ name, amt, day, paid: !!paid })),
   pays: [[3, "BigBasket", "Groceries", 2450], [6, "Ramesh Kirana", "Groceries", 640], [8, "Nandini", "Groceries", 310], [11, "BigBasket", "Groceries", 1980], [15, "Ramesh Kirana", "Groceries", 720], [17, "Blinkit", "Groceries", 1150],
@@ -10,6 +11,8 @@ let S = {
     [9, "Amazon", "Shopping", 1402], [12, "Myntra", "Shopping", 3299], [16, "Decathlon", "Shopping", 699], [2, "Namma Metro", "Transport", 1000], [5, "Uber", "Transport", 385], [10, "Uber", "Transport", 465], [14, "HP Petrol", "Transport", 1500], [17, "Uber", "Transport", 560],
     [4, "Vidyarthi Bhavan", "Eating out", 420], [9, "Toit", "Eating out", 1650], [11, "Third Wave Coffee", "Eating out", 330], [18, "Truffles", "Eating out", 500]].map((a, i) => P(...a, i)),
 };
+// Where the phone was when each alert came. Payments made online keep no place.
+{ const at = { "Ramesh Kirana": "home", Nandini: "home", "Namma Metro": "office", "Third Wave Coffee": "office", Truffles: "office", Toit: "indira", "HP Petrol": "p1", Decathlon: "p2", "Vidyarthi Bhavan": "p3" }; S.pays.forEach(p => p.at = at[p.payee] || "online"); }
 const rs = n => "₹" + Math.round(Math.abs(n)).toLocaleString("en-IN"), sum = a => a.reduce((t, x) => t + x.amt, 0), esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 /** The rules of spec section 4. Today's payments change what is left, but not the daily figure or the estimate. */
 function month() {
@@ -18,39 +21,52 @@ function month() {
   const saved = cats.reduce((t, c) => t + Math.round(c.rest * (S.plans[c.name] || 0) / 100), 0);
   return { pool, spent: sum(S.pays) - S.back, left: start - spentToday + S.back, perDay: Math.max(0, Math.floor(start / LEFT)), today: Math.max(0, Math.floor(start / LEFT)) - spentToday, gap: Math.round(pool * LEFT / DAYS) - start, end: start - rest(before) + saved, base: start - rest(before), cats };
 }
-const ui = { tab: "home", find: "", cat: null, sheet: null, ghost: 0 };
+const ui = { tab: "home", find: "", cat: null, sheet: null, ghost: 0, by: "type" };
 const endText = n => n < 0 ? `${rs(n)} short` : `${rs(n)} left`, when = d => d === TODAY ? "Today" : d === TODAY - 1 ? "Yesterday" : `${d} January`, dot = (c, k = 0.55) => `<svg class="dot" viewBox="-16 -16 32 32" aria-hidden="true"><path transform="rotate(${c.length * 41}) scale(${k.toFixed(3)})" fill="${COLOURS[c]}" d="M1-15C9-15 16-8 15 1C14 9 9 14 1 15C-7 16-15 10-15 1C-15-6-9-14 1-15Z"/></svg>`, chev = '<span class="chev" aria-hidden="true">›</span>';
 const slider = a => `<div class="flow"><svg aria-hidden="true"><path/><path/></svg><input type="range" ${a}></div>`;
-const payRow = p => `<button class="row" data-pay="${p.id}">${dot(p.cat)}<span><b>${esc(p.payee)}</b><small>${p.cat}</small></span><span class="amt">${rs(p.amt)}</span></button>`;
+const pin = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c4.500-5 7-8.300 7-11.500a7 7 0 0 0-14 0C5 12.700 7.500 16 12 21z"/><circle cx="12" cy="9.500" r="2.300"/></svg>';
+const web = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 17.800h2"/></svg>';
+const place = id => S.places.find(p => p.id === id), placeName = id => id === "online" ? "Online" : place(id) ? place(id).name || "Unnamed place" : "No place saved";
+/** Totals for each place, largest first. The categories at a place are ordered by how often they happen there. */
+function byPlace() { const m = new Map(); for (const p of S.pays) { const k = place(p.at) || p.at === "online" ? p.at : "none"; if (!m.has(k)) m.set(k, []); m.get(k).push(p); } return [...m].map(([id, pays]) => ({ id, pays, spent: sum(pays) })).sort((a, b) => b.spent - a.spent); }
+const usual = id => { const n = {}; for (const p of S.pays) if (p.at === id && p.cat !== "Uncategorised") n[p.cat] = (n[p.cat] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a]); };
+const payRow = p => `<button class="row" data-pay="${p.id}">${dot(p.cat)}<span><b>${esc(p.payee)}</b><small>${p.cat}${place(p.at)?.name ? `, ${esc(place(p.at).name)}` : ""}</small></span><span class="amt">${rs(p.amt)}</span></button>`;
 const latest = () => [...S.pays].sort((a, b) => b.day - a.day || b.id - a.id);
 
 const VIEWS = {
   home(m) {
-    const due = S.bills.filter(b => !b.paid), plan = Object.values(S.plans).some(Boolean);
+    const due = S.bills.filter(b => !b.paid), plan = Object.values(S.plans).some(Boolean), q = S.pays.find(p => p.id === S.ask && p.cat === "Uncategorised"), here = q && place(q.at), often = q ? usual(q.at) : [];
     return `<h2 style="margin-top:16px"><label for="can">Can I spend it?</label></h2><div class="ask"><span>₹</span><input id="can" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0"></div>${slider('id="slide" min="0" step="50" value="0" aria-label="Amount to check" max="' + Math.max(0, Math.floor(m.left / 50) * 50) + '"')}<p class="say" id="say" aria-live="polite"></p>
+    ${q ? `<h2>${rs(q.amt)} to ${esc(q.payee)}. What was it for?</h2><p class="hint where">${here ? `${pin}<span>${here.name ? `Your phone was near ${esc(here.name)}.` : "Your phone was at a place with no name yet."}${often.length ? ` You mostly pay for ${often[0].toLowerCase()} there.` : ""}</span>` : "No place was saved for this one."}</p><div class="opts">${[...new Set([...often, "Groceries", "Shopping", "Transport", "Eating out"])].slice(0, 3).map(c => `<button data-sort="${c}">${c}</button>`).join("")}<button data-pay="${q.id}">Something else</button></div>` : ""}
     ${S.asked ? "" : `<h2>₹1,200 from Ravi. What is it?</h2><p class="hint">It came in today. Your answer changes what is left.</p><div class="opts">${["Paid back", "Extra income", "Refund", "Own transfer"].map(a => `<button data-answer="${a}">${a}</button>`).join("")}</div>`}
     <h2>${m.end < 0 ? `You may end ${rs(m.end)} short` : `You may end with ${rs(m.end)} left`}</h2><p class="hint">${plan ? "An estimate, if you keep to your plan." : "An estimate, if the rest of January goes like it has so far."}</p><button class="link" data-cat="${m.cats.find(c => c.name === "Food delivery") ? "Food delivery" : m.cats[0].name}">${plan ? "Change the plan" : "See what would help"}</button>
     <h2>${due.length ? "Bills coming up" : "No more bills this month"}</h2>${due.slice(0, 2).map(b => `<button class="row" data-tab="bills"><span><b>${b.name}</b><small>${b.day} January</small></span><span class="amt">${rs(b.amt)}</span>${chev}</button>`).join("")}${due.length > 2 ? `<button class="link" data-tab="bills">See all ${due.length}</button>` : ""}
-    <h2>Latest payments</h2>${latest().slice(0, 3).map(payRow).join("")}<button class="link" data-tab="payments">See all payments</button><p class="hint" style="margin-top:12px">This is a made-up month.</p>`;
+    <h2>Latest payments</h2>${latest().slice(0, 3).map(payRow).join("")}<button class="link" data-tab="payments">See all payments</button><p class="hint" style="margin-top:12px">This is a made-up month.</p>${S.ask ? "" : `<button class="link" data-do="sample">Try a payment alert</button>`}`;
   },
-  spending: m => `<h2 style="margin-top:16px">Where it went</h2><p class="hint">Tap one to see its payments or plan a cut.</p>${m.cats.map(c => `<button class="row" data-cat="${c.name}">${dot(c.name, Math.max(0.2, Math.sqrt(c.spent / m.cats[0].spent)))}<span><b>${c.name}</b><small>${S.plans[c.name] ? `Plan: ${rs(c.rest * (1 - S.plans[c.name] / 100))} more at most` : `${c.count} payment${c.count > 1 ? "s" : ""}`}</small></span><span class="amt">${rs(c.spent)}</span>${chev}</button>`).join("")}${S.back ? `<div class="row"><span><b>Money back</b><small>Takes ${rs(S.back)} off your spending</small></span><span class="amt">${rs(S.back)}</span></div>` : ""}`,
+  spending(m) {
+    const tabs = `<h2 style="margin-top:16px">Where it went</h2><div class="pair" role="group" aria-label="Show spending">${[["type", "By type"], ["place", "By place"]].map(([k, t]) => `<button data-by="${k}" aria-pressed="${ui.by === k}">${t}</button>`).join("")}</div>`;
+    if (ui.by === "place") return `${tabs}<p class="hint">${S.track ? "Where your phone was when each alert came." : "Kere has stopped saving new places."}</p>${byPlace().map(g => `<button class="row" data-place="${g.id}">${g.id === "online" ? web : pin}<span><b>${esc(placeName(g.id))}</b><small>${place(g.id) && !place(g.id).name ? `${place(g.id).far}. Tap to name it` : `${g.pays.length} payment${g.pays.length > 1 ? "s" : ""}`}</small></span><span class="amt">${rs(g.spent)}</span></button>`).join("")}`;
+    return tabs + `<p class="hint">Tap one to see its payments or plan a cut.</p>${m.cats.map(c => `<button class="row" data-cat="${c.name}">${dot(c.name, Math.max(0.2, Math.sqrt(c.spent / m.cats[0].spent)))}<span><b>${c.name}</b><small>${S.plans[c.name] ? `Plan: ${rs(c.rest * (1 - S.plans[c.name] / 100))} more at most` : `${c.count} payment${c.count > 1 ? "s" : ""}`}</small></span><span class="amt">${rs(c.spent)}</span>${chev}</button>`).join("")}${S.back ? `<div class="row"><span><b>Money back</b><small>Takes ${rs(S.back)} off your spending</small></span><span class="amt">${rs(S.back)}</span></div>` : ""}`;
+  },
   bills() {
     const due = S.bills.filter(b => !b.paid), paid = S.bills.filter(b => b.paid), row = b => `<div class="row"><span><b>${b.name}</b><small>${b.paid ? "Paid" : `${b.day} Jan, in ${b.day - TODAY} days`}</small></span><span class="amt">${rs(b.amt)}</span>${b.paid ? "" : `<button class="side" data-paid="${b.name}" aria-label="Mark ${b.name} as paid">Mark paid</button>`}</div>`;
     return `<h2 style="margin-top:16px">${due.length ? "Still due" : "Everything is paid"}</h2><p class="hint">This money is already kept aside, so paying a bill does not change what is left.</p>${due.map(row).join("")}
     <h2>Ugadi, 7 April</h2><div class="bar"><svg viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H95C95 8 103 9 103 15S95 23 97 30H0Z" fill="#ffb300"/></svg></div><p>₹4,000 of ₹12,000 kept aside</p><p class="hint">₹4,000 more in February and in March gets you there.</p><h2>Paid</h2>${paid.map(row).join("")}`;
   },
   payments() {
-    return `<input class="find" id="find" type="search" placeholder="Search by name or category" aria-label="Search payments" value="${esc(ui.find)}"><div id="list"></div>`;
+    return `<input class="find" id="find" type="search" placeholder="Name, category or place" aria-label="Search payments" value="${esc(ui.find)}"><div id="list"></div>`;
   },
 };
-const matches = () => { const q = ui.find.trim().toLowerCase(); return latest().filter(p => !q || `${p.payee} ${p.cat}`.toLowerCase().includes(q)); };
+const matches = () => { const q = ui.find.trim().toLowerCase(); return latest().filter(p => !q || `${p.payee} ${p.cat} ${p.at ? placeName(p.at) : ""}`.toLowerCase().includes(q)); };
 function list(el = $("#list")) {
   if (!el) return; let day; const a = matches();
   el.innerHTML = (ui.find.trim() ? `<p class="hint" style="padding-top:12px">${a.length ? `${a.length} payment${a.length > 1 ? "s" : ""}, ${rs(sum(a))}` : "Nothing matches. Try a shorter word."}</p>` : "") + a.map(p => (p.day !== day ? `<h3 class="day">${when(day = p.day)}</h3>` : "") + payRow(p)).join("");
 }
+const paysAt = id => byPlace().find(g => g.id === id)?.pays || [];
 function head() {
   const m = month(), due = S.bills.filter(b => !b.paid); let n = m.left, t = "";
   if (ui.sheet?.type === "cat") { const c = ui.sheet, x = m.cats.find(k => k.name === c.name), end = m.end - Math.round(x.rest * (S.plans[c.name] || 0) / 100) + Math.round(x.rest * c.cut / 100); n = end; t = `${end < 0 ? "short" : "left"} on 31 January, estimate`; }
+  else if (ui.sheet?.type === "place") { const a = paysAt(ui.sheet.id); n = sum(a); t = ui.sheet.id === "online" ? "spent online this month" : ui.sheet.id === "none" ? "with no place saved" : "spent here this month"; }
   else if (ui.sheet?.type === "add") { n = m.left - ui.ghost; t = ui.ghost ? `${n < 0 ? "over" : "left"} after this payment` : "left now"; }
   else if (ui.tab === "home" && ui.ghost && ui.ghost <= m.left) { n = m.left - ui.ghost; t = "would be left"; }
   else if (ui.tab === "home") t = m.left < 0 ? "over for January" : `left for ${LEFT} days. ${m.today >= 0 ? `${rs(m.today)} for today` : `${rs(m.today)} over for today`}`;
@@ -73,13 +89,16 @@ function change(text, f) { undo = JSON.stringify(S); f(); $("#toast span").textC
 const hide = () => $("#toast").classList.remove("on");
 
 let opener = null;
-function open(sheet) { if (!ui.sheet) opener = document.activeElement; ui.sheet = sheet; hide(); const el = $("#sheet"); el.innerHTML = SHEETS[sheet.type](sheet); el.scrollTop = 0; el.setAttribute("aria-hidden", "false"); el.classList.add("open"); flood(true, sheet.type === "add" ? "#ff3d1f" : COLOURS[sheet.name || sheet.cat]); $("#view").inert = $("nav").inert = true; el.focus({ preventScroll: true }); draw(); }
-function close() { if (!ui.sheet) return; ui.sheet = null; ui.ghost = 0; $("#sheet").classList.remove("open"); flood(false); $("#sheet").setAttribute("aria-hidden", "true"); $("#view").inert = $("nav").inert = false; if (opener?.isConnected) opener.focus({ preventScroll: true }); draw(); }
-const titleBar = (t, c = "Close") => `<div class="top"><h2>${t}</h2><button class="close" data-do="close">${c}</button></div>`, chips = on => `<div class="chips">${Object.keys(COLOURS).map(c => `<button data-chip="${c}" aria-pressed="${c === on}">${dot(c)}${c}</button>`).join("")}</div>`;
+function open(sheet) { if (!ui.sheet) opener = document.activeElement; ui.sheet = sheet; hide(); const el = $("#sheet"); el.innerHTML = SHEETS[sheet.type](sheet); el.scrollTop = 0; el.setAttribute("aria-hidden", "false"); el.classList.add("open"); flood(true, COLOURS[sheet.type === "cat" ? sheet.name : sheet.type === "pay" ? sheet.cat : "Food delivery"]); $("#view").inert = $("nav").inert = $("#gear").inert = true; el.focus({ preventScroll: true }); draw(); }
+function close() { if (!ui.sheet) return; ui.sheet = null; ui.ghost = 0; $("#sheet").classList.remove("open"); flood(false); $("#sheet").setAttribute("aria-hidden", "true"); $("#view").inert = $("nav").inert = $("#gear").inert = false; if (opener?.isConnected) opener.focus({ preventScroll: true }); draw(); }
+const titleBar = (t, c = "Close") => `<div class="top"><h2>${t}</h2><button class="close" data-do="close">${c}</button></div>`, chips = on => `<div class="chips">${TYPES.map(c => `<button data-chip="${c}" aria-pressed="${c === on}">${dot(c)}${c}</button>`).join("")}</div>`;
 const SHEETS = {
-  add: s => `${titleBar("Add a payment", "Cancel")}<p class="hint extra">Cards and UPI come in by themselves. Use this for cash.</p><p class="big" id="typed">₹0</p>${`<div class="chips" style="flex-wrap:nowrap;overflow-x:auto;margin:8px -20px;padding:2px 20px;flex:none">${Object.keys(COLOURS).map(c => `<button data-chip="${c}" aria-pressed="${c === s.cat}" style="flex:none">${dot(c)}${c}</button>`).join("")}</div>`}
+  add: s => `${titleBar("Add a payment", "Cancel")}<p class="hint extra">Cards and UPI come in by themselves. Use this for cash.</p><p class="big" id="typed">₹0</p>${`<div class="chips" style="flex-wrap:nowrap;overflow-x:auto;margin:8px -20px;padding:2px 20px;flex:none">${TYPES.map(c => `<button data-chip="${c}" aria-pressed="${c === s.cat}" style="flex:none">${dot(c)}${c}</button>`).join("")}</div>`}
     <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "00", 0, "⌫"].map(k => `<button class="key" data-key="${k}"${k === "⌫" ? ' aria-label="Delete last digit"' : ""}>${k}</button>`).join("")}</div><button class="main" data-do="save" disabled style="flex:none">Add payment</button>`,
-  pay: s => { const p = S.pays.find(x => x.id === s.id); return `${titleBar(esc(p.payee), "Done")}<p class="big">${rs(p.amt)}</p><p class="hint">${when(p.day)}</p><h2>Category</h2>${chips(s.cat)}<button class="switch" role="switch" aria-checked="${s.always}" data-do="always"><span>Always use this for ${esc(p.payee)}</span><i></i></button><button class="link" data-do="remove" style="color:#ff8a73">Delete this payment</button><div style="height:70px"></div>`; },
+  pay: s => { const p = S.pays.find(x => x.id === s.id); return `${titleBar(esc(p.payee), "Done")}<p class="big">${rs(p.amt)}</p><p class="hint">${when(p.day)}${p.time ? `, ${p.time}` : ""}</p><h2>Category</h2>${chips(s.cat)}<button class="switch" role="switch" aria-checked="${s.always}" data-do="always"><span>Always use this for ${esc(p.payee)}</span><i></i></button><h2>Place</h2>${place(p.at) ? `<button class="row" data-place="${p.at}">${pin}<span><b>${esc(placeName(p.at))}</b><small>${place(p.at).name ? "Where your phone was when the alert came" : `${place(p.at).far}. Tap to name it`}</small></span></button><button class="link" data-do="noplace">Not here? Remove the place</button>` : `<p class="hint">${p.at === "online" ? "Paid online, so no place was saved." : "No place was saved for this payment."}</p>`}<button class="link" data-do="remove" style="color:#ff8a73">Delete this payment</button><div style="height:70px"></div>`; },
+  place: s => { const p = place(s.id), list = [...paysAt(s.id)].sort((a, b) => b.day - a.day); return `${titleBar(esc(placeName(s.id)), "Close")}${p ? `<label class="hint" for="called">${p.name ? "Name" : `${p.far}. What do you call it?`}</label><input class="find" id="called" maxlength="24" autocomplete="off" value="${esc(p.name)}" placeholder="Such as Gym or Market" style="margin:4px 0 10px"><button class="main" data-do="name" style="flex:none">Save name</button>` : `<p class="hint">${s.id === "online" ? "Kere does not save where you were for these." : "The phone could not tell where it was, or you removed the place."}</p>`}<h2>Payments</h2>${list.map(x => `<div class="row"><span><b>${esc(x.payee)}</b><small>${when(x.day)}, ${x.cat.toLowerCase()}</small></span><span class="amt">${rs(x.amt)}</span></div>`).join("")}${p ? '<button class="link" data-do="forget" style="color:#ff8a73">Forget this place</button>' : ""}`; },
+  settings: () => `${titleBar("Settings")}<button class="switch" role="switch" aria-checked="${S.track}" data-do="track"><span>Save where I pay</span><i></i></button><p class="hint">When a payment alert arrives, Kere notes where your phone is. It stays on this phone, because Kere has no internet access.</p><h2>What is saved</h2><p class="hint">Online payments, bills and money coming in are skipped. Exact spots are deleted after 120 days, and only the place name stays. Backups never hold exact spots.</p>${S.places.length ? '<button class="link" data-do="wipe" style="color:#ff8a73;margin-top:10px">Delete all saved places</button>' : ""}`,
+  setup: () => `${titleBar("Save where I pay", "Not now")}<p>Kere can note where your phone is when a payment alert arrives. Then it can ask better questions and show spending by place.</p><h2>Android will ask twice</h2><ol class="steps"><li><b>While using the app</b><small>Keep “Precise” on, or Kere cannot tell one shop from another.</small></li><li><b>Allow all the time</b><small>This opens Android’s settings. Alerts arrive while Kere is closed, so it needs this to work.</small></li></ol><p class="hint" style="margin-bottom:16px">You can say no. Every payment still counts, only without a place.</p><button class="main" data-do="allow" style="flex:none">Continue</button>`,
   cat: s => { const m = month(), c = m.cats.find(x => x.name === s.name); return `${titleBar(c.name)}<p><b>${rs(c.spent)}</b> so far. About <b>${rs(c.rest)}</b> more at this rate.</p><h2><label for="cut">Spend less for the rest of January</label></h2>${slider(`id="cut" min="0" max="100" step="1" value="${s.cut}"`)}<p class="say" id="cutSay" aria-live="polite"></p><button class="main" data-do="plan" style="flex:none">Keep this plan</button><h2>Payments</h2>${latest().filter(p => p.cat === s.name).map(p => `<div class="row"><span><b>${esc(p.payee)}</b><small>${when(p.day)}</small></span><span class="amt">${rs(p.amt)}</span></div>`).join("")}`; },
 };
 function cutSay() { const s = ui.sheet, c = month().cats.find(x => x.name === s.name), el = $("#cutSay"); el.innerHTML = s.cut ? `<b>${s.cut}% less:</b> spend ${rs(c.rest * (1 - s.cut / 100))} more at most, and keep ${rs(c.rest * s.cut / 100)}.` : "Move the slider to try a cut."; $("#cut").setAttribute("aria-valuetext", `${s.cut}% less`); }
@@ -96,6 +115,15 @@ const ACTIONS = {
   save() { const s = ui.sheet, amt = +s.amt; if (!amt) return; close(); ui.tab = "home"; change(`${rs(amt)} added to ${s.cat}`, () => S.pays.push({ id: S.next++, day: TODAY, payee: "Cash", cat: s.cat, amt })); $("#view").scrollTop = 0; },
   always() { const s = ui.sheet; s.always = !s.always; $("#sheet .switch").setAttribute("aria-checked", s.always); },
   remove() { const id = ui.sheet.id, p = S.pays.find(x => x.id === id); close(); change(`${p.payee} deleted`, () => S.pays = S.pays.filter(x => x.id !== id)); },
+  settings: () => open({ type: "settings" }),
+  track() { if (S.track) { close(); change("Kere will not save new places", () => S.track = false); } else open({ type: "setup" }); },
+  allow() { close(); change("Kere will save where you pay", () => S.track = true); },
+  wipe() { close(); change("All saved places deleted", () => { S.places = []; S.pays.forEach(p => { if (p.at !== "online") p.at = null; }); }); },
+  noplace() { const id = ui.sheet.id; close(); change("Place removed from this payment", () => S.pays.find(x => x.id === id).at = null); },
+  forget() { const id = ui.sheet.id, n = placeName(id); close(); change(`${n} forgotten`, () => { S.places = S.places.filter(p => p.id !== id); S.pays.forEach(p => { if (p.at === id) p.at = null; }); }); },
+  // Giving a place a name that is already used joins the two places.
+  name() { const id = ui.sheet.id, name = $("#called").value.trim(); if (!name) return $("#called").focus(); const same = S.places.find(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase()); close(); change(same ? `Joined with ${same.name}` : `Saved as ${name}`, () => { if (same) { S.pays.forEach(p => { if (p.at === id) p.at = same.id; }); S.places = S.places.filter(p => p.id !== id); } else place(id).name = name; }); },
+  sample() { change("New alert: ₹340 to Ramesh Kumar", () => { S.ask = S.next; S.pays.push({ id: S.next++, day: TODAY, time: "1:12 pm", payee: "Ramesh Kumar", cat: "Uncategorised", amt: 340, at: S.track && place("office") ? "office" : null }); }); $("#view").scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); },
   plan() { const { name, cut } = ui.sheet; close(); change(cut ? `Plan kept: ${cut}% less on ${name}` : `No cut planned for ${name}`, () => S.plans[name] = cut); },
 };
 function go(tab) { const same = ui.tab === tab; ui.tab = tab; ui.ghost = 0; hide(); if (!same) ui.find = ""; draw(true); if (same) $("#view").scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }
@@ -103,6 +131,9 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.tab) go(d.tab); else if (d.do) ACTIONS[d.do](); else if (d.cat) openCat(d.cat);
   else if (d.pay) { const p = S.pays.find(x => x.id === +d.pay); open({ type: "pay", id: p.id, cat: p.cat, always: true }); }
+  else if (d.place) open({ type: "place", id: d.place });
+  else if (d.by) { ui.by = d.by; draw(true); }
+  else if (d.sort) { const p = S.pays.find(x => x.id === S.ask); change(`${p.payee} set to ${d.sort}`, () => S.pays.find(x => x.id === S.ask).cat = d.sort); }
   else if (d.paid) change(`${d.paid} marked as paid`, () => S.bills.find(x => x.name === d.paid).paid = true);
   else if (d.answer) { const a = d.answer; change(a === "Own transfer" ? "Own transfer. Nothing changes" : a === "Extra income" ? "₹1,200 added to this month’s income" : "₹1,200 taken off your spending", () => { S.asked = true; if (a === "Extra income") S.income += 1200; else if (a !== "Own transfer") S.back += 1200; }); }
   else if (d.key) { const s = ui.sheet; s.amt = d.key === "⌫" ? s.amt.slice(0, -1) : (s.amt + d.key).replace(/^0+/, "").slice(0, 6); ui.ghost = +s.amt; $("#typed").textContent = rs(+s.amt); $("#sheet .main").disabled = !+s.amt; draw(); }
@@ -110,6 +141,6 @@ document.addEventListener("click", e => {
     if (s.type === "pay") { const p = S.pays.find(x => x.id === s.id), same = S.pays.filter(x => x.id === p.id || (s.always && x.payee === p.payee)); if (p.cat !== s.cat) { change(same.length > 1 ? `${same.length} ${p.payee} payments moved to ${s.cat}` : `Moved to ${s.cat}`, () => same.forEach(x => S.pays.find(y => y.id === x.id).cat = s.cat)); } } }
 });
 document.addEventListener("input", e => { const t = e.target; if (t.id === "slide") { t.flow(); $("#can").value = +t.value ? (+t.value).toLocaleString("en-IN") : ""; say(+t.value); } else if (t.id === "can") { const v = t.value.replace(/\D/g, ""); t.value = v ? (+v).toLocaleString("en-IN") : ""; say(+v); } else if (t.id === "find") { ui.find = t.value; const finish = glide(); list(); finish(); draw(); } else if (t.id === "cut") { ui.sheet.cut = +t.value; t.flow(); cutSay(); draw(); } });
-document.addEventListener("keydown", e => { if (e.key === "Escape") close(); if (e.key === "Enter" && e.target.id === "can") e.target.blur(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") close(); if (e.key === "Enter" && e.target.id === "can") e.target.blur(); if (e.key === "Enter" && e.target.id === "called") ACTIONS.name(); });
 followFinger();
 draw(true);
