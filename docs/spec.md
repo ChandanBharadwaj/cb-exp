@@ -366,19 +366,21 @@ Off until the owner turns it on. It never delays or blocks a payment: save the p
 
 **The map**
 
-A real street map that can be dragged, pinched and zoomed. The working reference is `docs/prototype/map.js`.
+The map is a screen of its own, never part of Home, Spending or a payment. Those only carry a "See on map" link. Changed 1 January 2027.
 
-| Where | Pins |
+It is a real street map that can be dragged, pinched and zoomed. The working reference is `docs/prototype/map.js`.
+
+| Opened from | Shows |
 |---|---|
-| Spending, By place | One for each place, with the total spent there. Tapping it opens the place |
-| A place | One for each shop, with its name and total |
-| A payment | One, where the phone was |
-| A question | One, above the answers |
+| Spending, By place | One pin for each place, with the total spent there |
+| A pin, a place or a payment | That place up close, one pin for each shop, and a "See payments" button |
+
+Back goes from one place to all places, then to where the owner came from. If the map was opened at one place, Back leaves at once.
 
 - Pins drop from above, squash as they land, and push out a ring. They fall one after another, 110 ms apart, 760 ms each. With reduced motion they simply appear.
-- Pins drop on first showing, when the owner taps By place, and when a payment is new. They do not drop again after other changes.
+- Pins drop when the map opens, when it moves between all places and one place, and when a payment is new. They do not drop again after other changes.
 - A pin has the colour of the most common category at that place. Its label moves to the side where it covers least.
-- The list of places always stays below the map, so nothing depends on reading the map or on a connection.
+- Spending, By place always has the same places as a list, so nothing depends on reading the map or on a connection.
 - Online payments and payments with no place are in the list only.
 - Use MapLibre with OpenStreetMap data, not a map that needs an account. Choose the map source in build step 2: a saved area on the phone keeps every view private, while a map server sees which area is viewed.
 - Always show "© OpenStreetMap" on the map. Its licence requires this.
