@@ -40,7 +40,13 @@ android {
         }
     }
     buildFeatures { compose = true }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            System.getProperty("shots")?.let { names -> it.systemProperty("shots", names) }
+        }
+    }
     sourceSets["test"].kotlin.srcDir("../money/src/fixtures/kotlin")
 }
 

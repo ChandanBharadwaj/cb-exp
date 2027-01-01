@@ -32,7 +32,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.ZoneId
 
-class MainActivity : ComponentActivity(), Device {
+class MainActivity : ComponentActivity() {
     private val repo get() = (application as KereApplication).repo
     private val model: KereModel by viewModels {
         object : ViewModelProvider.Factory {
@@ -90,14 +90,9 @@ class MainActivity : ComponentActivity(), Device {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
     }.getOrNull() ?: "Sheet"
 
-    // ── The parts of Device that need a screen ──
+    // ── What AppDevice asks of the screen that is showing ──
 
-    override val zone: ZoneId get() = ZoneId.systemDefault()
-    override fun now() = System.currentTimeMillis()
-    override fun brand() = Build.MANUFACTURER.lowercase()
-    override fun tile(url: String): ByteArray? = null
-
-    override fun alertsAllowed(): Boolean =
+    fun alertsAllowed(): Boolean =
         Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty().contains(ComponentName(this, AlertListener::class.java).flattenToString())
 
     private fun start(intent: Intent, fallback: Intent? = null) {
@@ -105,53 +100,53 @@ class MainActivity : ComponentActivity(), Device {
     }
 
     private val appSettings get() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-    override fun openAlertAccess() = start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), appSettings)
-    override fun lastNotificationAt() = kere.app.data.Heartbeat.lastAt(this)
-    override fun batteryUnrestricted(): Boolean = getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
+    fun openAlertAccess() = start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), appSettings)
+    fun lastNotificationAt() = kere.app.data.Heartbeat.lastAt(this)
+    fun batteryUnrestricted(): Boolean = getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
     @SuppressLint("BatteryLife")
-    override fun openBatterySettings() = start(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")), appSettings)
-    override fun openAppSettings() = start(appSettings)
+    fun openBatterySettings() = start(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")), appSettings)
+    fun openAppSettings() = start(appSettings)
 
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-    override fun placeAccess(): PlaceAccess = when {
+    fun placeAccess(): PlaceAccess = when {
         !has(Manifest.permission.ACCESS_COARSE_LOCATION) -> PlaceAccess.NONE
         has(Manifest.permission.ACCESS_BACKGROUND_LOCATION) -> PlaceAccess.ALWAYS
         else -> PlaceAccess.WHILE_OPEN
     }
 
     /** Android wants the two asked separately: first while the app is open, then all the time. */
-    override fun askPlaceAccess(done: () -> Unit) {
+    fun askPlaceAccess(done: () -> Unit) {
         afterAsk = done
         if (placeAccess() == PlaceAccess.NONE) asker.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         else asker.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
     }
 
-    override fun canNotify(): Boolean = Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)
-    override fun askNotify(done: () -> Unit) {
+    fun canNotify(): Boolean = Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)
+    fun askNotify(done: () -> Unit) {
         if (Build.VERSION.SDK_INT < 33) return done()
         afterAsk = done
         asker.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
     }
 
-    override fun pickFile(done: (String, ByteArray?) -> Unit) {
+    fun pickFile(done: (String, ByteArray?) -> Unit) {
         onPicked = done
         runCatching { picker.launch(arrayOf("*/*")) }.onFailure { onPicked = null; done("", null) }
     }
 
-    override fun saveFile(name: String, mime: String, bytes: ByteArray, done: (Boolean) -> Unit) {
+    fun saveFile(name: String, mime: String, bytes: ByteArray, done: (Boolean) -> Unit) {
         toSave = bytes to done
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name)
         runCatching { saver.launch(intent) }.onFailure { toSave = null; done(false) }
     }
 
-    override fun openMaps(lat: Double, lon: Double, label: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})")))
-    override fun buzz() { window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+    fun openMaps(lat: Double, lon: Double, label: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})")))
+    fun buzz() { window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
 
     private val lockKinds = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    override fun canLock(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
+    fun canLock(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
 
     @Suppress("DEPRECATION")
-    override fun unlock(done: (Boolean) -> Unit) {
+    fun unlock(done: (Boolean) -> Unit) {
         if (!canLock()) return done(true)
         val builder = BiometricPrompt.Builder(this).setTitle("Unlock Kere")
         if (Build.VERSION.SDK_INT >= 30) builder.setAllowedAuthenticators(lockKinds) else builder.setDeviceCredentialAllowed(true)
@@ -161,7 +156,7 @@ class MainActivity : ComponentActivity(), Device {
         })
     }
 
-    override fun hideInRecents(hide: Boolean) {
+    fun hideInRecents(hide: Boolean) {
         if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }

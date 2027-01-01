@@ -134,14 +134,26 @@ private fun Stage(m: KereModel) {
     LaunchedEffect(head.paise) { if (calm) shown.snapTo(head.paise.toFloat()) else shown.animateTo(head.paise.toFloat(), spring(dampingRatio = 0.9f, stiffness = 90f)) }
     val rupees = "₹" + grouped(Math.round(abs(shown.value) / 100.0))
     val exact = "₹" + grouped(Math.round(abs(head.paise) / 100.0))
-    Box(Modifier.fillMaxWidth().background(Ink.paper).windowInsetsPadding(WindowInsets.statusBars).height(112.dp)) {
+    // Sizes follow the phone's text size, up to a limit, so the number never pushes the lists off the screen.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val grow = density.fontScale.coerceIn(1f, 1.3f)
+    val numberSize = with(density) { (58.dp * grow).toSp() }
+    val underStyle = Type.under.copy(fontSize = with(density) { (18.dp * grow).toSp() }, lineHeight = with(density) { (22.dp * grow).toSp() })
+    Box(Modifier.fillMaxWidth().background(Ink.paper).windowInsetsPadding(WindowInsets.statusBars).height(22.dp + 94.dp * grow)) {
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 64.dp, bottom = 10.dp)
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 64.dp, bottom = 4.dp)
                 .press("$exact ${head.text}. How it is worked out") { m.open("working") }
                 .semantics { liveRegion = LiveRegionMode.Polite },
         ) {
-            BasicText(rupees, style = Type.number, maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(32.sp, 58.sp, 2.sp))
-            AnimatedContent(head.text, transitionSpec = { (fadeIn(tween(220)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(90)) }, label = "under") { BasicText(it, style = Type.under, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(70.dp * grow), contentAlignment = Alignment.BottomStart) {
+                // A long number gets smaller instead of being cut off.
+                // Baloo sets Latin figures low in its line, so the line is taller than the figures and the words below are pulled up.
+                val style = Type.number.copy(fontSize = numberSize, lineHeight = numberSize * 1.22f)
+                val wide = androidx.compose.ui.text.rememberTextMeasurer().measure(exact, style, maxLines = 1, softWrap = false).size.width
+                val fit = (constraints.maxWidth / wide.toFloat().coerceAtLeast(1f)).coerceAtMost(1f)
+                BasicText(rupees, style = style.copy(fontSize = numberSize * fit, lineHeight = numberSize * fit * 1.22f), maxLines = 1, softWrap = false)
+            }
+            AnimatedContent(head.text, Modifier.height(22.dp * grow).graphicsLayer { translationY = -1.dp.toPx() }, transitionSpec = { (fadeIn(tween(220)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(90)) }, label = "under") { BasicText(it, style = underStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 34.dp).size(48.dp).press("Settings") { m.open("app-settings") }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(27.dp)) { gear(Ink.ink) }
