@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
 <style>
-:root{--ink:#0d2b22;--soft:#4c625a;--line:#dfe7e3;--mint:#b6efcf;--go:#08704a;--warn:#c2300f;--press:#eef4f1}
+:root{--spring:cubic-bezier(.2,.9,.25,1);--glide:cubic-bezier(.2,.8,.2,1);--ink:#0d2b22;--soft:#4c625a;--line:#dfe7e3;--mint:#b6efcf;--go:#08704a;--warn:#c2300f;--press:#eef4f1}
 *{box-sizing:border-box;margin:0;min-width:0}
 html{color-scheme:light}
 body{font:17px/1.4 "Anek Latin",system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-tap-highlight-color:transparent}
@@ -14,11 +14,14 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:p
 #stage{position:relative;background:var(--mint);touch-action:pan-y;user-select:none;overflow:hidden}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #sum{position:absolute;left:20px;right:20px;top:max(12px,env(safe-area-inset-top));pointer-events:none}
-#sum b{display:block;font-size:52px;line-height:1;font-weight:750;letter-spacing:-.025em;padding-top:4px}
+#sum b{display:block;font-variant-numeric:tabular-nums;font-size:52px;line-height:1;font-weight:750;letter-spacing:-.025em;padding-top:4px}
 #sum span{display:block;font-size:17px;font-weight:550;line-height:1.25}
 #marks span{position:absolute;left:0;top:0;font-size:13px;line-height:1.1;font-weight:600;white-space:nowrap;font-stretch:88%;transition:opacity .2s}
-#view{overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 28px}
+#view,.leaving{background:#fff;overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 28px}
 h2{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:26px 0 4px}
+.leaving{position:absolute;pointer-events:none}.gone{position:absolute;pointer-events:none;margin:0!important}#view{touch-action:pan-y}#said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+nav button,.main,.side,.opts button,.chips button,.key{transition:transform .35s var(--spring),background-color .2s,color .2s,border-color .2s}nav button:active,.main:active,.side:active,.opts button:active,.chips button:active,.key:active{transform:scale(.94);transition-duration:.08s}
+#pill{position:absolute;left:0;top:6px;width:calc((100% - 12px)/5 - 8px);height:54px;border-radius:14px;background:#d9f4e5;transition:transform .5s var(--spring)}nav button{position:relative}
 .hint,small{color:var(--soft);font-size:15px;line-height:1.35}
 .row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:9px 0;border-bottom:1px solid var(--line)}
 button.row:active,.key:active{background:var(--press)}
@@ -38,9 +41,9 @@ button.row:active,.key:active{background:var(--press)}
 nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:#fff;padding:6px 6px max(8px,env(safe-area-inset-bottom));position:relative;z-index:1}
 nav button{min-height:54px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px;font-weight:600;color:var(--soft)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] svg{stroke-width:2.8}nav .add{background:var(--ink);color:#fff;border-radius:14px;margin:0 4px}
-#sheet{position:absolute;left:0;right:0;bottom:0;top:30%;background:#fff;z-index:3;transform:translateY(102%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s;display:flex;flex-direction:column;padding:6px 20px max(16px,env(safe-area-inset-bottom));overflow-y:auto}
-#sheet>*{flex:none}#sheet>.keys{flex:1 0 auto}#sheet.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}.top h2{margin:0;font-size:22px}.close{min-width:60px;min-height:44px;text-align:right;color:var(--go);font-weight:650}
+#sheet{position:absolute;left:0;right:0;bottom:0;top:30%;background:#fff;z-index:3;transform:translateY(102%);visibility:hidden;transition:transform .45s var(--glide),visibility 0s .45s;display:flex;flex-direction:column;padding:6px 20px max(16px,env(safe-area-inset-bottom));overflow-y:auto}
+#sheet>*{flex:none}#sheet>.keys{flex:1 0 auto}#sheet.open{transform:none;visibility:visible;transition:transform .45s var(--glide)}#sheet.held{transition:none}
+.top{position:relative;touch-action:none;cursor:grab;padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}.top:before{content:"";position:absolute;top:1px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#b4c4bc}.top h2{margin:0;font-size:22px}.close{min-width:60px;min-height:44px;text-align:right;color:var(--go);font-weight:650}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);flex:1;min-height:180px;margin:2px 0 8px}.key{font-size:25px;font-weight:600;text-align:center;border-radius:10px;min-height:45px}
 .big{font-size:40px;font-weight:700;line-height:1.05;letter-spacing:-.02em;padding-top:5px}
 input[type=range]{width:100%;height:48px;accent-color:var(--go);margin:2px 0}
@@ -53,9 +56,9 @@ input[type=range]{width:100%;height:48px;accent-color:var(--go);margin:2px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main id="app">
-<section id="stage" aria-label="Your month"><canvas aria-hidden="true"></canvas><div id="marks" aria-hidden="true"></div><div id="sum" aria-live="polite"><b></b><span></span></div></section>
+<section id="stage" aria-label="Your month"><canvas aria-hidden="true"></canvas><div id="marks" aria-hidden="true"></div><div id="sum"><b></b><span></span></div><div id="said" aria-live="polite"></div></section>
 <div id="view"></div>
-<nav aria-label="Main">
+<nav aria-label="Main"><i id="pill"></i>
 <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
 <button data-tab="spending"><svg viewBox="0 0 24 24"><path d="M5 20V9M12 20V4M19 20v-7"/></svg>Spending</button>
 <button class="add" data-do="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
@@ -69,7 +72,8 @@ input[type=range]{width:100%;height:48px;accent-color:var(--go);margin:2px 0}
 <p>Everything works, so please use it like the real app. The month is made up.</p>
 <h2>The top 30% moves</h2><ul><li>Each payment is one block.</li><li>It moves only to answer something you did, then it stops.</li><li>Nothing waits for it. You can keep tapping.</li></ul>
 <h2>The rest stays still</h2><ul><li>Plain lists and large buttons, within reach of your thumb.</li><li>Every change can be undone.</li></ul>
-<h2>Try these</h2><ul><li>Type 2000 under “Can I spend it?”</li><li>Answer the question about Ravi.</li><li>Add a payment and watch it land.</li><li>Open Food delivery and move the slider.</li><li>Slide a finger across the blocks on Home.</li></ul></aside>
+<h2>Try these</h2><ul><li>Type 2000 under “Can I spend it?”</li><li>Answer the question about Ravi.</li><li>Add a payment and watch it land.</li><li>Open Food delivery and move the slider.</li><li>Slide across the blocks on Home.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
+<script src="motion.js"></script>
 <script src="app.js"></script>
 <script>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";s.onload=()=>{const t=document.createElement("script");t.src="stage.js";document.body.append(t)};s.onerror=()=>app.classList.add("flat");document.body.append(s)}</script>
 </body></html>
