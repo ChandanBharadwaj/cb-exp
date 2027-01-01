@@ -1,6 +1,6 @@
 // Kere prototype: money rules, screens and controls. The picture at the top lives in stage.js and is optional.
 const $ = q => document.querySelector(q), TODAY = 19, DAYS = 31, LEFT = DAYS - TODAY + 1, DONE = TODAY - 1;
-const COLOURS = { Groceries: "#0b8a5f", "Food delivery": "#ff5331", Shopping: "#2b5cff", Transport: "#ffad0f", "Eating out": "#ff78ad", Health: "#00a5c8", Entertainment: "#8b4a1f", Other: "#4c625a" };
+const COLOURS = { Groceries: "#00836b", "Food delivery": "#e8401c", Shopping: "#1746cf", Transport: "#f2a100", "Eating out": "#d4206c", Health: "#0098b8", Entertainment: "#87471a", Other: "#55657a" };
 const P = (day, payee, cat, amt, i) => ({ id: i + 1, day, payee, cat, amt });
 let S = {
   income: 120000, savings: 25000, festival: 4000, back: 0, asked: false, plans: {}, next: 26,
@@ -19,7 +19,7 @@ function month() {
   return { pool, spent: sum(S.pays) - S.back, left: start - spentToday + S.back, perDay: Math.max(0, Math.floor(start / LEFT)), today: Math.max(0, Math.floor(start / LEFT)) - spentToday, gap: Math.round(pool * LEFT / DAYS) - start, end: start - rest(before) + saved, base: start - rest(before), cats };
 }
 const ui = { tab: "home", find: "", cat: null, sheet: null, ghost: 0, day: null, lit: null };
-const endText = n => n < 0 ? `${rs(n)} short` : `${rs(n)} left`, when = d => d === TODAY ? "Today" : d === TODAY - 1 ? "Yesterday" : `${d} January`, dot = c => `<i class="dot" style="background:${COLOURS[c]}"></i>`, chev = '<span class="chev" aria-hidden="true">›</span>';
+const endText = n => n < 0 ? `${rs(n)} short` : `${rs(n)} left`, when = d => d === TODAY ? "Today" : d === TODAY - 1 ? "Yesterday" : `${d} January`, dot = c => `<svg class="dot" viewBox="0 0 24 26" aria-hidden="true" style="color:${COLOURS[c]}"><path d="M12 1.5l10 5.8v11.4l-10 5.8-10-5.8V7.3z" fill="#fff"/><path d="M12 1.5l10 5.8-10 5.7L2 7.3z" fill="currentColor" opacity=".5"/><path d="M2 7.3l10 5.7v11.5L2 18.700z" fill="currentColor" opacity=".8"/><path d="M22 7.3L12 13v11.500l10-5.800z" fill="currentColor"/><path d="M4.500 11v5" stroke="#fff" stroke-width="1.600" opacity=".75"/><path d="M12 1.5l10 5.8v11.4l-10 5.8-10-5.8V7.3zM2 7.3L12 13l10-5.700M12 13v11.500" fill="none" stroke="#0b1a33" stroke-width="1.300" stroke-linejoin="round"/></svg>`, chev = '<span class="chev" aria-hidden="true">›</span>';
 const payRow = p => `<button class="row" data-pay="${p.id}">${dot(p.cat)}<span><b>${esc(p.payee)}</b><small>${p.cat}</small></span><span class="amt">${rs(p.amt)}</span></button>`;
 const latest = () => [...S.pays].sort((a, b) => b.day - a.day || b.id - a.id);
 
