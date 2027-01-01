@@ -18,8 +18,8 @@ class MoneyRulesTest {
         assertEquals(43_000_00, sample.poolPaise)
         assertEquals(26_300_00, sample.spentPaise)
         assertEquals(16_700_00, sample.roomPaise)
-        assertEquals("38.84", percent(sample.waterLevel))
-        assertEquals("41.94", percent(sample.paceLevel))
+        assertEquals("38.84", percent(sample.roomShare))
+        assertEquals("41.94", percent(sample.paceShare))
         assertEquals("₹1,284", rupees(sample.roomPerDayPaise!!))
         assertEquals("₹1,332 behind pace", paceText(sample.paceGapPaise!!))
         assertEquals("₹2,294 short", forecastText(sample.forecastPaise!!))
@@ -39,13 +39,27 @@ class MoneyRulesTest {
         assertEquals(4_940_00, plan.expectedPaise)
         assertEquals(2_470_00, plan.plannedPaise)
         assertEquals("₹176 left", forecastText(plan.forecastPaise))
-        assertEquals(2_470.0 / 43_000, plan.bandLevel, 1e-9)
+    }
+
+    @Test fun `room by day runs from the pool to the room left`() {
+        assertEquals(20, sample.roomByDayPaise.size)
+        assertEquals(43_000_00, sample.roomByDayPaise.first())
+        assertEquals(43_000_00 - 1_720_00, sample.roomByDayPaise[2])
+        assertEquals(sample.roomPaise, sample.roomByDayPaise.last())
+    }
+
+    @Test fun `money paid back counts against spending`() {
+        val after = monthState(SampleMonth.input.copy(moneyBackPaise = 1_200_00))
+        assertEquals(17_900_00, after.roomPaise)
+        assertEquals(25_100_00, after.spentPaise)
+        assertEquals(after.roomPaise, after.roomByDayPaise.last())
+        assertEquals(sample.roomPerDayPaise, after.roomPerDayPaise)
     }
 
     @Test fun `a payment today moves only room and level`() {
         val after = monthState(SampleMonth.input.copy(spends = SampleMonth.input.spends + cab(260)))
         assertEquals(16_440_00, after.roomPaise)
-        assertEquals("38.23", percent(after.waterLevel))
+        assertEquals("38.23", percent(after.roomShare))
         assertEquals(sample.roomPerDayPaise, after.roomPerDayPaise)
         assertEquals(sample.paceGapPaise, after.paceGapPaise)
         assertEquals(sample.forecastPaise, after.forecastPaise)
@@ -76,7 +90,7 @@ class MoneyRulesTest {
             val empty = SampleMonth.input.copy(spends = emptyList())
             val first = monthState(empty.copy(today = ym.atDay(1)))
             assertEquals(length, first.daysLeft)
-            assertEquals(1.0, first.paceLevel)
+            assertEquals(1.0, first.paceShare)
             assertEquals("on pace", paceText(first.paceGapPaise!!))
             assertNull(first.forecastPaise)
             val last = monthState(empty.copy(today = ym.atEndOfMonth()))
@@ -95,7 +109,7 @@ class MoneyRulesTest {
     @Test fun `pool at or below zero hides the derived figures`() {
         for (income in listOf(77_000_00L, 70_000_00L)) {
             val state = monthState(SampleMonth.input.copy(incomePaise = income))
-            assertEquals(0.0, state.waterLevel)
+            assertEquals(0.0, state.roomShare)
             assertNull(state.roomPerDayPaise)
             assertNull(state.paceGapPaise)
             assertNull(state.forecastPaise)
@@ -111,7 +125,7 @@ class MoneyRulesTest {
             SampleMonth.input.copy(spends = SampleMonth.input.spends + cab(18_800, LocalDate.of(2027, 1, 18))),
         )
         assertEquals("₹2,100 over", roomText(over))
-        assertEquals(0.0, over.waterLevel)
+        assertEquals(0.0, over.roomShare)
         assertEquals(0, over.roomPerDayPaise)
     }
 

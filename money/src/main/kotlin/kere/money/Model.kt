@@ -46,6 +46,8 @@ data class MonthInput(
     val festivals: List<Festival>,
     val bills: List<DueBill>,
     val spends: List<Spend>,
+    /** Refunds and money paid back today. It counts against spending. */
+    val moneyBackPaise: Long = 0,
 )
 
 data class CategoryTotal(
@@ -56,8 +58,8 @@ data class CategoryTotal(
 )
 
 /**
- * Every number a screen may show for one month. Screens and the scene both read this object and
- * never calculate their own figures.
+ * Every number a screen may show for one month. Screens read this object and never calculate
+ * their own figures.
  */
 data class MonthState(
     val today: LocalDate,
@@ -71,8 +73,9 @@ data class MonthState(
     val poolPaise: Long,
     val spentPaise: Long,
     val roomPaise: Long,
-    val waterLevel: Double,
-    val paceLevel: Double,
+    /** Room left as a share of the pool, and the share a steady pace would leave. */
+    val roomShare: Double,
+    val paceShare: Double,
     /** Null when commitments use up the whole income. */
     val roomPerDayPaise: Long?,
     /** Above 0 is behind pace. Null when commitments use up the whole income. */
@@ -82,6 +85,8 @@ data class MonthState(
     /** Largest first. */
     val categories: List<CategoryTotal>,
     val festivals: List<Festival>,
+    /** Room left at the start of the month, then at the end of each day up to today. */
+    val roomByDayPaise: List<Long>,
 ) {
     val doneDays: Int get() = daysInMonth - daysLeft
     val month: YearMonth get() = YearMonth.from(today)
@@ -94,8 +99,6 @@ data class CutPlan(
     val expectedPaise: Long,
     val plannedPaise: Long,
     val forecastPaise: Long,
-    /** How far the lighter band of water rises above the real level. */
-    val bandLevel: Double,
 ) {
     val savingPaise: Long get() = expectedPaise - plannedPaise
 }

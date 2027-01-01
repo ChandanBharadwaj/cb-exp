@@ -19,7 +19,7 @@ fun monthState(input: MonthInput): MonthState {
     val fixedPaid = input.bills.filter { it.paid }.sumOf { it.paise }
     val fixedDue = input.bills.filterNot { it.paid }.sumOf { it.paise }
     val pool = input.incomePaise - input.savingsPaise - festival - fixedPaid - fixedDue
-    val spent = spends.sumOf { it.paise }
+    val spent = spends.sumOf { it.paise } - input.moneyBackPaise
     val room = pool - spent
     val startRoom = pool - beforeToday.sumOf { it.paise }
 
@@ -40,8 +40,8 @@ fun monthState(input: MonthInput): MonthState {
         poolPaise = pool,
         spentPaise = spent,
         roomPaise = room,
-        waterLevel = if (usable) (room.toDouble() / pool).coerceIn(0.0, 1.0) else 0.0,
-        paceLevel = daysLeft.toDouble() / daysInMonth,
+        roomShare = if (usable) (room.toDouble() / pool).coerceIn(0.0, 1.0) else 0.0,
+        paceShare = daysLeft.toDouble() / daysInMonth,
         roomPerDayPaise = if (usable) wholeRupeesDown(maxOf(0, startRoom) / daysLeft) else null,
         paceGapPaise =
             if (usable) divideHalfUp(pool * daysLeft, daysInMonth.toLong()) - startRoom else null,
@@ -57,6 +57,9 @@ fun monthState(input: MonthInput): MonthState {
             }
             .sortedWith(compareByDescending<CategoryTotal> { it.spentPaise }.thenBy { it.category }),
         festivals = input.festivals.sortedBy { it.date },
+        roomByDayPaise = (1..input.today.dayOfMonth).runningFold(pool) { left, day ->
+            left - spends.filter { it.date.dayOfMonth == day }.sumOf { it.paise } + if (day == input.today.dayOfMonth) input.moneyBackPaise else 0
+        },
     )
 }
 
@@ -72,7 +75,6 @@ fun MonthState.planCut(category: Category, percent: Int): CutPlan? {
         expectedPaise = expected,
         plannedPaise = expected - saving,
         forecastPaise = forecast + saving,
-        bandLevel = saving.toDouble() / poolPaise,
     )
 }
 

@@ -14,10 +14,8 @@ android {
         applicationId = "kere.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1-step1"
-        // Phones with Android 10 or later are almost all 64-bit ARM. x86_64 is for emulators.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        versionCode = 2
+        versionName = "0.2-step1"
     }
     buildTypes {
         release {
@@ -38,7 +36,6 @@ kotlin {
 
 dependencies {
     implementation(project(":money"))
-    implementation(project(":scene"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.activity.compose)

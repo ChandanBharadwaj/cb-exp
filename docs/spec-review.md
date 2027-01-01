@@ -5,6 +5,9 @@ with its formula: the sample month, float sizes, falls, ripples and the festival
 
 ## Conflicts found and what step 1 does
 
+> This table is about the first design, the 3D lake, which [design.md](design.md) has replaced. Only row 7 still applies.
+> The decisions after the table still stand.
+
 | # | Section | Problem | Used in step 1 |
 |---|---|---|---|
 | 1 | 9 | The Surface camera leaves only the top 18% of a phone as sky. The number, two lines and the status bar need about 29% | Camera looks at y = 0.82, not 0.2 |
@@ -38,6 +41,3 @@ with its formula: the sample month, float sizes, falls, ripples and the festival
 4. **The forecast is too hopeful after a mid-month start.** The "spent so far" payment is one-time, so the daily average
    divides a few days' spending by all days since the 1st. Suggest counting days from install.
 
-## To decide before step 5
-
-Six floats and "Everything else" make seven. Step 1 shows five, so check label spacing with seven, above all on short phones.

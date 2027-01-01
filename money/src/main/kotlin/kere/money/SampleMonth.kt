@@ -2,7 +2,7 @@ package kere.money
 
 import java.time.LocalDate
 
-/** The made-up month from section 16 of the spec. It is also the data shown in build step 1. */
+/** The made-up month from section 16 of the spec, with each category's total split into payments. */
 object SampleMonth {
     val today: LocalDate = LocalDate.of(2027, 1, 19)
 
@@ -23,15 +23,34 @@ object SampleMonth {
             DueBill("Mobile", 700_00, 28, paid = false),
         ),
         spends = listOf(
-            Spend("BigBasket", Category.GROCERIES, 4_150_00, LocalDate.of(2027, 1, 3)),
-            Spend("Ramesh Kirana", Category.GROCERIES, 1_850_00, LocalDate.of(2027, 1, 9)),
-            Spend("Nandini", Category.GROCERIES, 1_250_00, LocalDate.of(2027, 1, 16)),
-            Spend("Swiggy", Category.FOOD_DELIVERY, 3_920_00, LocalDate.of(2027, 1, 8)),
-            Spend("Zomato", Category.FOOD_DELIVERY, 2_920_00, LocalDate.of(2027, 1, 15)),
-            Spend("Myntra", Category.SHOPPING, 5_400_00, LocalDate.of(2027, 1, 12)),
-            Spend("Uber", Category.TRANSPORT, 2_410_00, LocalDate.of(2027, 1, 14)),
-            Spend("Namma Metro", Category.TRANSPORT, 1_500_00, LocalDate.of(2027, 1, 2)),
-            Spend("Vidyarthi Bhavan", Category.EATING_OUT, 2_900_00, LocalDate.of(2027, 1, 17)),
+            spend("BigBasket", Category.GROCERIES, 2_450, 3),
+            spend("Ramesh Kirana", Category.GROCERIES, 640, 6),
+            spend("Nandini", Category.GROCERIES, 310, 8),
+            spend("BigBasket", Category.GROCERIES, 1_980, 11),
+            spend("Ramesh Kirana", Category.GROCERIES, 720, 15),
+            spend("Blinkit", Category.GROCERIES, 1_150, 17),
+            spend("Swiggy", Category.FOOD_DELIVERY, 720, 2),
+            spend("Zomato", Category.FOOD_DELIVERY, 940, 4),
+            spend("Swiggy", Category.FOOD_DELIVERY, 1_180, 7),
+            spend("Zomato", Category.FOOD_DELIVERY, 860, 9),
+            spend("Swiggy", Category.FOOD_DELIVERY, 1_420, 13),
+            spend("Zomato", Category.FOOD_DELIVERY, 640, 16),
+            spend("Swiggy", Category.FOOD_DELIVERY, 1_080, 18),
+            spend("Amazon", Category.SHOPPING, 1_402, 9),
+            spend("Myntra", Category.SHOPPING, 3_299, 12),
+            spend("Decathlon", Category.SHOPPING, 699, 16),
+            spend("Namma Metro", Category.TRANSPORT, 1_000, 2),
+            spend("Uber", Category.TRANSPORT, 385, 5),
+            spend("Uber", Category.TRANSPORT, 465, 10),
+            spend("HP Petrol", Category.TRANSPORT, 1_500, 14),
+            spend("Uber", Category.TRANSPORT, 560, 17),
+            spend("Vidyarthi Bhavan", Category.EATING_OUT, 420, 4),
+            spend("Toit", Category.EATING_OUT, 1_650, 9),
+            spend("Third Wave Coffee", Category.EATING_OUT, 330, 11),
+            spend("Truffles", Category.EATING_OUT, 500, 18),
         ),
     )
+
+    private fun spend(payee: String, category: Category, rupees: Long, day: Int) =
+        Spend(payee, category, rupees * 100, today.withDayOfMonth(day))
 }
