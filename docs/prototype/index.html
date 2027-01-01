@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kere prototype</title>
+<meta name="claude:search" content="A working, clickable prototype of Kere, a private offline money app for Android. The top of the screen is a small 3D picture of the month where every payment is a block. The rest is plain controls: check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, add a payment.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{--ink:#0d2b22;--soft:#4c625a;--line:#dfe7e3;--mint:#b6efcf;--go:#08704a;--warn:#c2300f;--press:#eef4f1}
+*{box-sizing:border-box;margin:0;min-width:0}
+html{color-scheme:light}
+body{font:17px/1.4 "Anek Latin",system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;text-align:inherit;padding:0;touch-action:manipulation}
+:focus-visible{outline:3px solid #2b5cff;outline-offset:2px;border-radius:6px}
+#app{position:relative;display:grid;grid-template-rows:30% minmax(0,1fr) auto;height:100dvh;background:#fff;overflow:clip}
+#stage{position:relative;background:var(--mint);touch-action:pan-y;user-select:none;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sum{position:absolute;left:20px;right:20px;top:max(12px,env(safe-area-inset-top));pointer-events:none}
+#sum b{display:block;font-size:52px;line-height:1;font-weight:750;letter-spacing:-.025em;padding-top:4px}
+#sum span{display:block;font-size:17px;font-weight:550;line-height:1.25}
+#marks span{position:absolute;left:0;top:0;font-size:13px;line-height:1.1;font-weight:600;white-space:nowrap;font-stretch:88%;transition:opacity .2s}
+#view{overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 28px}
+h2{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.01em;margin:26px 0 4px}
+.hint,small{color:var(--soft);font-size:15px;line-height:1.35}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:9px 0;border-bottom:1px solid var(--line)}
+button.row:active,.key:active{background:var(--press)}
+.row>span:first-of-type{flex:1}.row b{font-weight:650}.row .amt{font-weight:650;font-size:18px;white-space:nowrap}.row small{display:block}
+.dot{width:14px;height:14px;border-radius:4px;flex:none}
+.chev{color:var(--soft);flex:none}
+.link{color:var(--go);font-weight:650;min-height:44px;display:inline-flex;align-items:center}
+.main{background:var(--ink);color:#fff;font-weight:650;min-height:52px;border-radius:12px;padding:0 20px;width:100%;text-align:center;font-size:18px}.main:disabled{background:#dfe7e3;color:#5b6f67;cursor:default}
+.side{background:#e3f4ea;color:#07543a;font-weight:650;min-height:44px;border-radius:10px;padding:0 14px;white-space:nowrap}
+.ask{display:flex;align-items:center;border-bottom:2px solid var(--ink);margin-top:2px}.ask span{font-size:28px;font-weight:650;padding-right:4px}.ask input{flex:1;border:0;outline:0;background:none;font-size:28px;font-weight:650;min-height:52px;padding:4px 0 0}.ask input::placeholder{color:#74877f;font-weight:500}.ask:focus-within{border-color:#2b5cff}
+.say{min-height:32px;padding-top:8px;font-size:17px}.say b{font-weight:700}.no{color:var(--warn)}
+#cutSay{min-height:58px;margin-bottom:10px}.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.opts button{min-height:48px;border-radius:10px;background:#e3f4ea;color:#07543a;font-weight:650;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{min-height:44px;border-radius:10px;padding:0 13px;border:1.5px solid #bccbc4;font-weight:600;display:flex;align-items:center;gap:8px}.chips [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.bar{height:10px;border-radius:5px;background:#e3ebe7;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:#e89a00;border-radius:5px}
+.find{width:100%;min-height:50px;border:1.5px solid #9db0a7;border-radius:12px;padding:3px 14px 0;font-size:17px;background:#fff;margin-top:14px}
+.day{position:sticky;top:-4px;background:#fff;padding:16px 0 4px;font-weight:700;font-size:15px;color:var(--soft)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:#fff;padding:6px 6px max(8px,env(safe-area-inset-bottom));position:relative;z-index:1}
+nav button{min-height:54px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px;font-weight:600;color:var(--soft)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] svg{stroke-width:2.8}nav .add{background:var(--ink);color:#fff;border-radius:14px;margin:0 4px}
+#sheet{position:absolute;left:0;right:0;bottom:0;top:30%;background:#fff;z-index:3;transform:translateY(102%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s;display:flex;flex-direction:column;padding:6px 20px max(16px,env(safe-area-inset-bottom));overflow-y:auto}
+#sheet>*{flex:none}#sheet>.keys{flex:1 0 auto}#sheet.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}.top h2{margin:0;font-size:22px}.close{min-width:60px;min-height:44px;text-align:right;color:var(--go);font-weight:650}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);flex:1;min-height:180px;margin:2px 0 8px}.key{font-size:25px;font-weight:600;text-align:center;border-radius:10px;min-height:45px}
+.big{font-size:40px;font-weight:700;line-height:1.05;letter-spacing:-.02em;padding-top:5px}
+input[type=range]{width:100%;height:48px;accent-color:var(--go);margin:2px 0}
+.switch{display:flex;align-items:center;gap:12px;min-height:52px;width:100%;font-weight:550}.switch i{width:48px;height:28px;border-radius:14px;background:#8b9d95;position:relative;flex:none;transition:background .15s}.switch i:after{content:"";position:absolute;width:22px;height:22px;border-radius:11px;background:#fff;top:3px;left:3px;transition:transform .15s}.switch[aria-checked=true] i{background:var(--go)}.switch[aria-checked=true] i:after{transform:translateX(20px)}.switch span{flex:1}
+#toast{position:absolute;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:4;background:var(--ink);color:#fff;border-radius:12px;display:flex;align-items:center;padding:4px 6px 4px 16px;min-height:52px;gap:10px;transform:translateY(20px);opacity:0;visibility:hidden;transition:transform .2s,opacity .2s,visibility 0s .2s}#sheet.open~#toast{bottom:12px}#toast.on{transform:none;opacity:1;visibility:visible;transition:transform .2s,opacity .2s}#toast span{flex:1;font-weight:550}#toast button{color:#9ff0c4;font-weight:700;min-height:44px;padding:0 12px}
+#notes{display:none}
+@media(min-width:760px){body{min-height:100dvh;background:#f0f4f2;display:grid;grid-template-columns:auto minmax(0,400px);gap:clamp(36px,6vw,90px);justify-content:center;align-items:center;padding:28px}#app{width:390px;height:min(820px,calc(100dvh - 56px));min-height:640px;border-radius:38px;box-shadow:0 0 0 9px #10211b,0 30px 60px -24px #0d2b2266}#notes{display:block}#notes h1{font-size:40px;line-height:1.05;letter-spacing:-.025em;font-weight:750;margin-bottom:14px}#notes p{margin-bottom:12px}#notes h2{margin:22px 0 6px}#notes ul{padding-left:20px}#notes li{margin:5px 0}}
+.flat#app{grid-template-rows:112px minmax(0,1fr) auto}.flat #sheet{top:112px}
+@media(max-height:700px){.extra{display:none}#sum b{font-size:42px}#sum span{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="app">
+<section id="stage" aria-label="Your month"><canvas aria-hidden="true"></canvas><div id="marks" aria-hidden="true"></div><div id="sum" aria-live="polite"><b></b><span></span></div></section>
+<div id="view"></div>
+<nav aria-label="Main">
+<button data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
+<button data-tab="spending"><svg viewBox="0 0 24 24"><path d="M5 20V9M12 20V4M19 20v-7"/></svg>Spending</button>
+<button class="add" data-do="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+<button data-tab="bills"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Bills</button>
+<button data-tab="payments"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Payments</button>
+</nav>
+<section id="sheet" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1"></section>
+<div id="toast" role="status"><span></span><button data-do="undo">Undo</button></div>
+</main>
+<aside id="notes"><h1>Useful first, alive on top</h1>
+<p>Everything works, so please use it like the real app. The month is made up.</p>
+<h2>The top 30% moves</h2><ul><li>Each payment is one block.</li><li>It moves only to answer something you did, then it stops.</li><li>Nothing waits for it. You can keep tapping.</li></ul>
+<h2>The rest stays still</h2><ul><li>Plain lists and large buttons, within reach of your thumb.</li><li>Every change can be undone.</li></ul>
+<h2>Try these</h2><ul><li>Type 2000 under “Can I spend it?”</li><li>Answer the question about Ravi.</li><li>Add a payment and watch it land.</li><li>Open Food delivery and move the slider.</li><li>Slide a finger across the blocks on Home.</li></ul></aside>
+<script src="app.js"></script>
+<script>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js";s.onload=()=>{const t=document.createElement("script");t.src="stage.js";document.body.append(t)};s.onerror=()=>app.classList.add("flat");document.body.append(s)}</script>
+</body></html>
