@@ -20,6 +20,22 @@ You need JDK 21 and the Android SDK (platform 37.2). Put `sdk.dir=/path/to/sdk` 
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+### If the phone says "App blocked to protect your device"
+
+In India and some other countries, Google Play Protect refuses any app file opened from a file manager, a browser
+or a chat app when the app can read notifications. Kere reads notifications to see payment alerts, so a tap on the
+APK is refused. It is not about who signed the file.
+
+Install from a computer instead, which Play Protect's block does not cover:
+
+1. On the phone: Settings, About phone, Software information, tap "Build number" seven times. Then Settings,
+   Developer options, turn on "USB debugging".
+2. Join the phone to the computer by cable and accept the question on the phone.
+3. Run `adb install -r kere.apk`. `adb` comes in Google's "SDK Platform-Tools" download.
+
+The other way is to turn off "Scan apps with Play Protect" in the Play Store (your picture, Play Protect, the
+gear), install, and turn it on again. Play Protect may then ask about Kere when it next scans.
+
 ## Signing
 
 Android only installs an update over an app when both are signed with the same key. An app cannot sign itself,
