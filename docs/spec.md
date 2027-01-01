@@ -736,6 +736,8 @@ Tilting the phone moves the water surface up to 6° and shifts the near, middle 
 
 ## 10. Screens
 
+> Replaced on 1 January 2027 by [screens.md](screens.md), which lists all 54 screens in order. What follows describes the first design, the 3D lake. Its numbers and states still apply.
+
 ### First-time setup
 
 One question per screen, each with **Back**. Only notification access and income are required to continue. All others can be skipped and added later.
