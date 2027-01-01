@@ -1,26 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kere prototype</title>
-<meta name="claude:search" content="A working, clickable prototype of Kere, a private offline money app for Android, made of liquid ink. Each amount is a drop of ink with an exact size, moved by a live fluid simulation. Check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, add a payment.">
+<meta name="claude:search" content="A working, clickable prototype of Kere, a private offline money app for Android, where the number that matters is always on top. Check if you can spend, answer a question, plan a cut, mark bills paid, search and sort payments, add a payment.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&display=swap">
 <style>
-:root{--ink:#0b0b10;--soft:#565a66;--line:#e9ebef;--well:#f1f2f5;--go:#2436ff;--warn:#d32a0e}
+:root{--top:calc(112px + env(safe-area-inset-top));--ink:#0b0b10;--soft:#565a66;--line:#e9ebef;--well:#f1f2f5;--go:#2436ff;--warn:#d32a0e}
 *{box-sizing:border-box;margin:0;min-width:0}html{color-scheme:light}
 body{font:500 17px/1.35 "Baloo 2",system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}input{user-select:text;-webkit-user-select:text}
 button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;text-align:inherit;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid #2436ff;outline-offset:2px;border-radius:10px}
-#app{position:relative;display:grid;grid-template-rows:30% minmax(0,1fr);height:100dvh;background:#fff;overflow:clip;isolation:isolate}
-#stage{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden;background:#fff;isolation:isolate}
-#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#sum{position:absolute;left:20px;right:20px;top:max(12px,env(safe-area-inset-top));pointer-events:none;color:#fff;mix-blend-mode:difference}
-#sum b{display:block;font-size:46px;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding-top:5px}
-#sum span{display:block;font-size:16px;font-weight:600;line-height:1.15}
-#sum[data-kind=home]{left:12px;width:200px;right:auto;top:43%;text-align:center;transform:translateY(-50%)}#sum[data-kind=home] b{font-size:30px}#sum[data-kind=home] span{font-size:14px;max-width:106px;margin:auto}
+#app{position:relative;display:grid;grid-template-rows:var(--top) minmax(0,1fr);height:100dvh;background:#fff;overflow:clip;isolation:isolate}
+#stage{position:relative;background:#fff}
+#sum{position:absolute;left:20px;right:20px;bottom:10px}#sum b{display:block;font-size:58px;line-height:1;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums}#sum span{display:block;font-size:18px;font-weight:600;line-height:1.2;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#marks span{position:absolute;left:0;top:0;text-align:center;font-size:14px;line-height:1.05;font-weight:600;transition:opacity .25s,transform .5s cubic-bezier(.2,.8,.2,1)}
 #view,.leaving{background:#fff;overflow-y:auto;overscroll-behavior:contain;padding:6px 20px 124px;touch-action:pan-y;overflow-anchor:none}#view{position:relative;z-index:2}
 .leaving{position:absolute;pointer-events:none;z-index:0}.leaving.over{z-index:3}.gone{position:absolute;pointer-events:none;margin:0!important;z-index:2}
-#wash{position:absolute;left:0;right:0;top:30%;bottom:0;z-index:1;visibility:hidden;pointer-events:none}
+#wash{position:absolute;left:0;right:0;top:var(--top);bottom:0;z-index:1;visibility:hidden;pointer-events:none}
 h2{font-size:21px;font-weight:700;line-height:1.15;margin:28px 0 3px}.hint,small{color:var(--soft);font-size:15px;line-height:1.3;font-weight:500}
 .row{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:7px 0}.row>span:first-of-type{flex:1}.row b{font-weight:650;font-size:18px;line-height:1.2}.row .amt{font-weight:700;font-size:20px;white-space:nowrap}.row small{display:block}
 .dot{width:38px;height:38px;flex:none;margin-left:-3px}.chev{display:none}
@@ -41,19 +36,19 @@ nav{position:absolute;left:0;right:0;bottom:0;z-index:3;height:calc(84px + env(s
 #pool{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;fill:var(--ink);pointer-events:none}nav:after{content:"";position:absolute;left:0;right:0;top:84px;bottom:0;background:var(--ink)}
 nav button{position:relative;height:60px;display:grid;justify-items:center;align-content:center;gap:1px;font-size:13px;font-weight:600}nav button svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s cubic-bezier(.3,1.5,.5,1)}nav [aria-current=page] svg{transform:translateY(-7px) scale(1.14)}
 nav .add{overflow:hidden;background:#ff3d1f;color:#0b0b10;width:60px;height:56px;justify-self:center;margin-top:1px;border-radius:52% 48% 46% 54%/50% 55% 45% 50%}
-#rim{position:absolute;left:0;right:0;top:30%;bottom:0;z-index:4;visibility:hidden}
-#sheet{--soft:#b9bdc9;--go:#9fb0ff;--well:#ffffff1f;position:absolute;left:0;right:0;bottom:0;top:30%;background:var(--ink);color:#fff;z-index:5;visibility:hidden;display:flex;flex-direction:column;padding:4px 20px max(16px,env(safe-area-inset-bottom));overflow-y:auto;border-radius:30px 24px 0 0/26px 30px 0 0}#sheet>*{flex:none}#sheet>.keys{flex:1 0 auto}#sheet .main{background:#fff;color:var(--ink)}#sheet .flow path:first-child{stroke:#ffffff3d}#sheet :focus-visible{outline-color:#fff}#sheet:focus{outline:0}#sheet .no{color:#ff8a73}
+#rim{position:absolute;left:0;right:0;top:var(--top);bottom:0;z-index:4;visibility:hidden}
+#sheet{--soft:#b9bdc9;--go:#9fb0ff;--well:#ffffff1f;position:absolute;left:0;right:0;bottom:0;top:var(--top);background:var(--ink);color:#fff;z-index:5;visibility:hidden;display:flex;flex-direction:column;padding:4px 20px max(16px,env(safe-area-inset-bottom));overflow-y:auto;border-radius:30px 24px 0 0/26px 30px 0 0}#sheet>*{flex:none}#sheet>.keys{flex:1 0 auto}#sheet .main{background:#fff;color:var(--ink)}#sheet .flow path:first-child{stroke:#ffffff3d}#sheet :focus-visible{outline-color:#fff}#sheet:focus{outline:0}#sheet .no{color:#ff8a73}
 .top{position:relative;touch-action:none;cursor:grab;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px}.top:before{content:"";position:absolute;top:4px;left:50%;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:#ffffff66}.top h2{margin:0;font-size:25px}.close{min-width:60px;min-height:44px;text-align:right;color:var(--go);font-weight:700}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);flex:1;min-height:180px;margin:2px 0 8px}.key{font-size:28px;font-weight:600;text-align:center;border-radius:26px;min-height:45px}.big{font-size:44px;font-weight:700;line-height:1.05;letter-spacing:-.02em;padding-top:4px}
 .switch{display:flex;align-items:center;gap:12px;min-height:54px;width:100%;font-weight:600}.switch i{width:54px;height:32px;border-radius:16px;background:#ffffff47;position:relative;flex:none;transition:background .25s}.switch i:after{content:"";position:absolute;width:24px;height:24px;border-radius:12px;background:#fff;top:4px;left:4px;transition:left .35s cubic-bezier(.5,0,.1,1) .05s,right .35s cubic-bezier(.5,0,.1,1);right:26px;width:auto}.switch[aria-checked=true] i{background:#00a76a}.switch[aria-checked=true] i:after{left:26px;right:4px}.switch span{flex:1}
 #toast{position:absolute;left:14px;right:14px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:6;background:#2a2b35;color:#fff;border-radius:28px 25px 29px 24px/26px 29px 25px 28px;display:flex;align-items:center;padding:4px 6px 4px 20px;min-height:54px;gap:10px;transform:translateY(40px) scale(.6,.4);opacity:0;visibility:hidden;transition:transform .3s,opacity .2s,visibility 0s .3s}#toast.on{transform:none;opacity:1;visibility:visible;transition:transform .5s cubic-bezier(.3,1.45,.5,1),opacity .15s}#sheet.open~#toast{bottom:14px}#toast span{flex:1;font-weight:600;line-height:1.2}#toast button{color:#ffc94d;font-weight:700;min-height:44px;padding:0 14px}
-#notes{display:none}.flat#app{grid-template-rows:112px minmax(0,1fr)}.flat #sheet,.flat #rim,.flat #wash{top:112px}.flat #sum{left:20px!important;top:14px!important;width:auto!important;transform:none!important;text-align:left!important}.flat #sum span{max-width:none!important}
+#notes{display:none}
 @media(min-width:760px){body{min-height:100dvh;background:#eceef2;display:grid;grid-template-columns:auto minmax(0,400px);gap:clamp(36px,6vw,90px);justify-content:center;align-items:center;padding:28px}#app{width:390px;height:min(820px,calc(100dvh - 56px));min-height:640px;border-radius:42px;box-shadow:0 0 0 9px var(--ink),0 30px 60px -24px #0b0b1080}#notes{display:block}#notes h1{font-size:46px;line-height:1;letter-spacing:-.02em;font-weight:750;margin-bottom:14px}#notes p{margin-bottom:12px}#notes h2{margin:20px 0 4px}#notes ul{padding-left:20px}#notes li{margin:4px 0}}
-@media(max-height:700px){.extra{display:none}#sum b{font-size:38px}#sum[data-kind=home] b{font-size:25px}#sum[data-kind=home] span{font-size:13px}#sum span{font-size:15px}#marks span{font-size:13px}}
+@media(max-height:700px){:root{--top:calc(98px + env(safe-area-inset-top))}#sum b{font-size:48px}#sum span{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main id="app">
-<section id="stage" aria-label="Your month"><canvas aria-hidden="true"></canvas><div id="marks" aria-hidden="true"></div><div id="sum"><b></b><span></span></div><div id="said" aria-live="polite"></div></section>
+<section id="stage" aria-label="Your month"><div id="sum"><b></b><span></span></div><div id="said" aria-live="polite"></div></section>
 <div id="wash" aria-hidden="true"></div>
 <div id="view"></div>
 <nav aria-label="Main"><svg id="pool" aria-hidden="true"><path/></svg>
@@ -67,10 +62,8 @@ nav .add{overflow:hidden;background:#ff3d1f;color:#0b0b10;width:60px;height:56px
 <section id="sheet" role="dialog" aria-modal="true" aria-hidden="true" tabindex="-1"></section>
 <div id="toast" role="status"><span></span><button data-do="undo">Undo</button></div>
 </main>
-<aside id="notes"><h1>Your money, as ink</h1><p>Everything works, so please use it like the real app. The month is made up.</p>
-<h2>What the ink means</h2><ul><li>The black drop is what you have left.</li><li>Each coloured drop is a kind of spending. A bigger drop is more money.</li><li>The small grey drop is money waiting for your answer.</li></ul>
-<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and pull a drop off.</li><li>Answer the question about Ravi.</li><li>Add a payment and watch it run into its colour.</li><li>Mark a bill as paid and it dissolves.</li><li>Stir the ink with a finger, or tap a drop to open it.</li><li>Swipe sideways, slowly, to change tabs.</li></ul></aside>
+<aside id="notes"><h1>Your number, always on top</h1><p>Everything works, so please use it like the real app. The month is made up.</p>
+<h2>Try these</h2><ul><li>Drag the slider under “Can I spend it?” and watch the number change.</li><li>Answer the question about Ravi.</li><li>Open Food delivery and try a cut.</li><li>Mark a bill as paid.</li><li>Swipe sideways to change tabs, and pull a panel down to close it.</li></ul></aside>
 <script src="motion.js"></script>
 <script src="app.js"></script>
-<script src="ink.js"></script>
 </body></html>

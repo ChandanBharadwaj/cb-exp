@@ -1,4 +1,4 @@
-// Kere prototype: money rules, screens and controls. The ink at the top lives in ink.js and is optional.
+// Kere prototype: money rules, screens and controls.
 const $ = q => document.querySelector(q), TODAY = 19, DAYS = 31, LEFT = DAYS - TODAY + 1, DONE = TODAY - 1;
 const COLOURS = { Groceries: "#00a76a", "Food delivery": "#ff3d1f", Shopping: "#2436ff", Transport: "#ffb300", "Eating out": "#ff5fa2", Health: "#00a8c6", Entertainment: "#96501f", Other: "#6b7487" };
 const P = (day, payee, cat, amt, i) => ({ id: i + 1, day, payee, cat, amt });
@@ -18,7 +18,7 @@ function month() {
   const saved = cats.reduce((t, c) => t + Math.round(c.rest * (S.plans[c.name] || 0) / 100), 0);
   return { pool, spent: sum(S.pays) - S.back, left: start - spentToday + S.back, perDay: Math.max(0, Math.floor(start / LEFT)), today: Math.max(0, Math.floor(start / LEFT)) - spentToday, gap: Math.round(pool * LEFT / DAYS) - start, end: start - rest(before) + saved, base: start - rest(before), cats };
 }
-const ui = { tab: "home", find: "", cat: null, sheet: null, ghost: 0, day: null, lit: null };
+const ui = { tab: "home", find: "", cat: null, sheet: null, ghost: 0 };
 const endText = n => n < 0 ? `${rs(n)} short` : `${rs(n)} left`, when = d => d === TODAY ? "Today" : d === TODAY - 1 ? "Yesterday" : `${d} January`, dot = (c, k = 0.55) => `<svg class="dot" viewBox="-16 -16 32 32" aria-hidden="true"><path transform="rotate(${c.length * 41}) scale(${k.toFixed(3)})" fill="${COLOURS[c]}" d="M1-15C9-15 16-8 15 1C14 9 9 14 1 15C-7 16-15 10-15 1C-15-6-9-14 1-15Z"/></svg>`, chev = '<span class="chev" aria-hidden="true">›</span>';
 const slider = a => `<div class="flow"><svg aria-hidden="true"><path/><path/></svg><input type="range" ${a}></div>`;
 const payRow = p => `<button class="row" data-pay="${p.id}">${dot(p.cat)}<span><b>${esc(p.payee)}</b><small>${p.cat}</small></span><span class="amt">${rs(p.amt)}</span></button>`;
@@ -52,20 +52,19 @@ function head() {
   const m = month(), due = S.bills.filter(b => !b.paid); let n = m.left, t = "";
   if (ui.sheet?.type === "cat") { const c = ui.sheet, x = m.cats.find(k => k.name === c.name), end = m.end - Math.round(x.rest * (S.plans[c.name] || 0) / 100) + Math.round(x.rest * c.cut / 100); n = end; t = `${end < 0 ? "short" : "left"} on 31 January, estimate`; }
   else if (ui.sheet?.type === "add") { n = m.left - ui.ghost; t = ui.ghost ? `${n < 0 ? "over" : "left"} after this payment` : "left now"; }
-  else if (ui.day) { const a = S.pays.filter(p => p.day === ui.day); n = sum(a); t = ui.day > TODAY ? `${when(ui.day)} is still to come` : a.length ? `${when(ui.day)}: ${a.map(p => p.payee).join(", ")}` : `nothing spent on ${when(ui.day)}`; }
   else if (ui.tab === "home" && ui.ghost && ui.ghost <= m.left) { n = m.left - ui.ghost; t = "would be left"; }
   else if (ui.tab === "home") t = m.left < 0 ? "over for January" : `left for ${LEFT} days. ${m.today >= 0 ? `${rs(m.today)} for today` : `${rs(m.today)} over for today`}`;
   else if (ui.tab === "spending") { n = m.spent; t = `spent of ${rs(m.pool)}`; }
   else if (ui.tab === "bills") { n = sum(due); t = due.length ? `due in ${due.length} bill${due.length > 1 ? "s" : ""}` : "due. All bills are paid"; }
   else { const a = matches(); n = sum(a); t = `in ${a.length} payment${a.length === 1 ? "" : "s"}`; }
-  const old = $("#sum span"), plain = x => x.replace(/[\d,₹]/g, ""); if (plain(old.textContent) !== plain(t) && !ui.day) play(old, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 260);
+  const old = $("#sum span"), plain = x => x.replace(/[\d,₹]/g, ""); if (plain(old.textContent) !== plain(t)) play(old, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 260);
   old.textContent = t; roll(n); clearTimeout(speak); speak = setTimeout(() => $("#said").textContent = `${rs(n)} ${t}`, 700);
 }
 let speak = 0, lastTab = null;
-/** Redraws the numbers and the picture. Pass true to rebuild the list as well. */
+/** Redraws the main number. Pass true to rebuild the list as well. */
 function draw(all) {
   if (all) { const moved = lastTab && lastTab !== ui.tab, finish = !lastTab ? () => {} : moved ? turnPage(TABS.indexOf(ui.tab) > TABS.indexOf(lastTab) ? 1 : -1) : glide(); lastTab = ui.tab; const kept = $("#view").scrollTop; $("#view").innerHTML = VIEWS[ui.tab](month()); if (ui.tab === "payments") list(); if (ui.tab === "home") { ui.ghost = 0; $("#say").textContent = idle(); } document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === ui.tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); moveBump(); const k = $("#slide"); if (k) liquid(k, INK); $("#view").scrollTop = moved ? 0 : kept; finish(); }
-  head(); window.picture?.update();
+  head();
 }
 /** The neighbouring page, drawn early so a swipe can pull it into view. */
 function peekAt(tab) { const g = document.createElement("div"); g.innerHTML = VIEWS[tab](month()); list(g.querySelector("#list")); const s = g.querySelector("#say"); if (s) s.textContent = idle(); g.querySelectorAll("input[type=range]").forEach(x => { x.parentNode.style.opacity = 0.15; }); return g; }
@@ -75,7 +74,7 @@ const hide = () => $("#toast").classList.remove("on");
 
 let opener = null;
 function open(sheet) { if (!ui.sheet) opener = document.activeElement; ui.sheet = sheet; hide(); const el = $("#sheet"); el.innerHTML = SHEETS[sheet.type](sheet); el.scrollTop = 0; el.setAttribute("aria-hidden", "false"); el.classList.add("open"); flood(true, sheet.type === "add" ? "#ff3d1f" : COLOURS[sheet.name || sheet.cat]); $("#view").inert = $("nav").inert = true; el.focus({ preventScroll: true }); draw(); }
-function close() { if (!ui.sheet) return; ui.sheet = null; ui.ghost = 0; ui.lit = null; $("#sheet").classList.remove("open"); flood(false); $("#sheet").setAttribute("aria-hidden", "true"); $("#view").inert = $("nav").inert = false; if (opener?.isConnected) opener.focus({ preventScroll: true }); draw(); }
+function close() { if (!ui.sheet) return; ui.sheet = null; ui.ghost = 0; $("#sheet").classList.remove("open"); flood(false); $("#sheet").setAttribute("aria-hidden", "true"); $("#view").inert = $("nav").inert = false; if (opener?.isConnected) opener.focus({ preventScroll: true }); draw(); }
 const titleBar = (t, c = "Close") => `<div class="top"><h2>${t}</h2><button class="close" data-do="close">${c}</button></div>`, chips = on => `<div class="chips">${Object.keys(COLOURS).map(c => `<button data-chip="${c}" aria-pressed="${c === on}">${dot(c)}${c}</button>`).join("")}</div>`;
 const SHEETS = {
   add: s => `${titleBar("Add a payment", "Cancel")}<p class="hint extra">Cards and UPI come in by themselves. Use this for cash.</p><p class="big" id="typed">₹0</p>${`<div class="chips" style="flex-wrap:nowrap;overflow-x:auto;margin:8px -20px;padding:2px 20px;flex:none">${Object.keys(COLOURS).map(c => `<button data-chip="${c}" aria-pressed="${c === s.cat}" style="flex:none">${dot(c)}${c}</button>`).join("")}</div>`}
@@ -91,7 +90,6 @@ function say(v) {
   else if (after < 0) el.innerHTML = `<b class="no">No.</b> That is ${rs(after)} more than you have left.`;
   else { const next = Math.floor(after / (LEFT - 1)); el.innerHTML = v <= m.today ? `<b>Yes.</b> It fits in today’s money. You keep ${rs(after)}.` : `<b>${m.end - v + m.perDay < 0 ? "You can, but it will be tight." : "Yes."}</b> It is over today’s money, and leaves ${rs(next)} a day after today.`; }
   finish(); head(); const k = $("#slide"); if (k && +k.value !== Math.min(v, +k.max)) { k.value = v; k.flow?.(); }
-  window.picture?.update();
 }
 const ACTIONS = {
   add: () => open({ type: "add", amt: "", cat: "Food delivery" }), close, undo() { if (undo) { S = JSON.parse(undo); undo = null; close(); hide(); draw(true); } },
@@ -100,16 +98,16 @@ const ACTIONS = {
   remove() { const id = ui.sheet.id, p = S.pays.find(x => x.id === id); close(); change(`${p.payee} deleted`, () => S.pays = S.pays.filter(x => x.id !== id)); },
   plan() { const { name, cut } = ui.sheet; close(); change(cut ? `Plan kept: ${cut}% less on ${name}` : `No cut planned for ${name}`, () => S.plans[name] = cut); },
 };
-function go(tab) { const same = ui.tab === tab; ui.tab = tab; ui.ghost = 0; ui.day = null; hide(); if (!same) ui.find = ""; draw(true); if (same) $("#view").scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }
+function go(tab) { const same = ui.tab === tab; ui.tab = tab; ui.ghost = 0; hide(); if (!same) ui.find = ""; draw(true); if (same) $("#view").scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.tab) go(d.tab); else if (d.do) ACTIONS[d.do](); else if (d.cat) openCat(d.cat);
-  else if (d.pay) { const p = S.pays.find(x => x.id === +d.pay); ui.lit = p.id; open({ type: "pay", id: p.id, cat: p.cat, always: true }); }
+  else if (d.pay) { const p = S.pays.find(x => x.id === +d.pay); open({ type: "pay", id: p.id, cat: p.cat, always: true }); }
   else if (d.paid) change(`${d.paid} marked as paid`, () => S.bills.find(x => x.name === d.paid).paid = true);
   else if (d.answer) { const a = d.answer; change(a === "Own transfer" ? "Own transfer. Nothing changes" : a === "Extra income" ? "₹1,200 added to this month’s income" : "₹1,200 taken off your spending", () => { S.asked = true; if (a === "Extra income") S.income += 1200; else if (a !== "Own transfer") S.back += 1200; }); }
   else if (d.key) { const s = ui.sheet; s.amt = d.key === "⌫" ? s.amt.slice(0, -1) : (s.amt + d.key).replace(/^0+/, "").slice(0, 6); ui.ghost = +s.amt; $("#typed").textContent = rs(+s.amt); $("#sheet .main").disabled = !+s.amt; draw(); }
   else if (d.chip) { const s = ui.sheet; s.cat = d.chip; document.querySelectorAll("#sheet [data-chip]").forEach(c => c.setAttribute("aria-pressed", c.dataset.chip === s.cat));
-    if (s.type === "pay") { const p = S.pays.find(x => x.id === s.id), same = S.pays.filter(x => x.id === p.id || (s.always && x.payee === p.payee)); if (p.cat !== s.cat) { change(same.length > 1 ? `${same.length} ${p.payee} payments moved to ${s.cat}` : `Moved to ${s.cat}`, () => same.forEach(x => S.pays.find(y => y.id === x.id).cat = s.cat)); } } else window.picture?.update(); }
+    if (s.type === "pay") { const p = S.pays.find(x => x.id === s.id), same = S.pays.filter(x => x.id === p.id || (s.always && x.payee === p.payee)); if (p.cat !== s.cat) { change(same.length > 1 ? `${same.length} ${p.payee} payments moved to ${s.cat}` : `Moved to ${s.cat}`, () => same.forEach(x => S.pays.find(y => y.id === x.id).cat = s.cat)); } } }
 });
 document.addEventListener("input", e => { const t = e.target; if (t.id === "slide") { t.flow(); $("#can").value = +t.value ? (+t.value).toLocaleString("en-IN") : ""; say(+t.value); } else if (t.id === "can") { const v = t.value.replace(/\D/g, ""); t.value = v ? (+v).toLocaleString("en-IN") : ""; say(+v); } else if (t.id === "find") { ui.find = t.value; const finish = glide(); list(); finish(); draw(); } else if (t.id === "cut") { ui.sheet.cut = +t.value; t.flow(); cutSay(); draw(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape") close(); if (e.key === "Enter" && e.target.id === "can") e.target.blur(); });
