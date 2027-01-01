@@ -1,0 +1,443 @@
+package kere.app.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kere.money.grouped
+
+/** True inside the dark panels, so the same parts pick colours that can be read there. */
+val LocalDark = compositionLocalOf { false }
+
+/** True when the owner or the phone asked for less movement. Springs and drops become plain changes. */
+val LocalCalm = compositionLocalOf { false }
+
+@Composable fun onGround(): Color = if (LocalDark.current) Color.White else Ink.ink
+@Composable fun softOnGround(): Color = if (LocalDark.current) Ink.softOnInk else Ink.soft
+@Composable fun wellOnGround(): Color = if (LocalDark.current) Ink.wellOnInk else Ink.well
+@Composable fun goOnGround(): Color = if (LocalDark.current) Ink.goOnInk else Ink.go
+@Composable fun warnOnGround(): Color = if (LocalDark.current) Ink.warnOnInk else Ink.warn
+
+/** Slightly uneven corners, so buttons look poured rather than stamped. */
+val Poured: Shape = RoundedCornerShape(30.dp, 26.dp, 25.dp, 31.dp)
+val PouredSmall: Shape = RoundedCornerShape(22.dp, 24.dp, 25.dp, 21.dp)
+val Soft: Shape = RoundedCornerShape(22.dp)
+
+/** A spring for things that land, or a plain snap when movement is reduced. */
+@Composable fun <T> landing(): androidx.compose.animation.core.AnimationSpec<T> =
+    if (LocalCalm.current) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+
+@Composable
+fun T(text: String, style: TextStyle = Type.body, modifier: Modifier = Modifier, color: Color? = null, maxLines: Int = Int.MAX_VALUE, align: TextAlign? = null) {
+    val ground = onGround()
+    val soft = softOnGround()
+    // A style written for the light ground keeps its meaning on the dark one.
+    val c = color ?: when (style.color) { Ink.soft -> soft; Ink.go -> goOnGround(); Ink.warn -> warnOnGround(); Color.White -> Color.White; else -> ground }
+    BasicText(text, modifier, style.copy(color = c, textAlign = align ?: TextAlign.Unspecified), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable fun H2(text: String, modifier: Modifier = Modifier, top: Dp = 28.dp) = T(text, Type.h2, modifier.padding(top = top, bottom = 3.dp).semantics { heading() })
+@Composable fun Hint(text: String, modifier: Modifier = Modifier) = T(text, Type.hint, modifier)
+@Composable fun Lead(text: String, modifier: Modifier = Modifier) = T(text, Type.lead, modifier.padding(top = 8.dp, bottom = 12.dp))
+@Composable fun Label(text: String, modifier: Modifier = Modifier) = T(text, Type.label, modifier.padding(top = 18.dp, bottom = 2.dp))
+@Composable fun Gap(height: Dp = 12.dp) = Spacer(Modifier.height(height))
+
+/** Makes anything a button: it dips under the finger and springs back. Targets are at least 48 dp. */
+@Composable
+fun Modifier.press(label: String? = null, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val size by animateFloatAsState(if (pressed && !LocalCalm.current) 0.955f else 1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "press")
+    return this.graphicsLayer { scaleX = size; scaleY = size; alpha = if (enabled) 1f else 0.45f }
+        .clickable(source, null, enabled, label, role, onClick)
+}
+
+@Composable
+fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val dark = LocalDark.current
+    val ground = when { danger -> Ink.warn; dark -> Color.White; else -> Ink.ink }
+    Box(
+        modifier.fillMaxWidth().press(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).background(ground, Poured).padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(text, style = Type.button.copy(color = if (dark && !danger) Ink.ink else Color.White, textAlign = TextAlign.Center)) }
+}
+
+/** The small dark button at the end of a row, such as "Mark paid". */
+@Composable
+fun SideButton(text: String, label: String = text, onClick: () -> Unit) {
+    val dark = LocalDark.current
+    Box(Modifier.press(label, onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        BasicText(
+            text, Modifier.background(if (dark) Color.White else Ink.ink, PouredSmall).padding(horizontal = 15.dp, vertical = 10.dp),
+            Type.label.copy(color = if (dark) Ink.ink else Color.White), maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun LinkButton(text: String, modifier: Modifier = Modifier, bad: Boolean = false, onClick: () -> Unit) {
+    Box(modifier.press(onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+        T(text, Type.link, color = if (bad) warnOnGround() else goOnGround())
+    }
+}
+
+/** The quiet second choice under a main button, such as "Skip". */
+@Composable
+fun QuietButton(text: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().press(onClick = onClick).heightIn(min = 48.dp), contentAlignment = Alignment.Center) { T(text, Type.link, color = softOnGround()) }
+}
+
+/** An ink blot in a category's colour. [scale] lets a list show size by amount. */
+@Composable
+fun Blot(color: Color, size: Dp = 38.dp, scale: Float = 0.62f, turn: Float = 0f) {
+    val s by animateFloatAsState(scale, landing(), label = "blot")
+    Canvas(Modifier.size(size)) { blot(color, s, turn) }
+}
+
+fun DrawScope.blot(color: Color, scale: Float = 1f, turn: Float = 0f, centre: Offset = center, radius: Float = size.minDimension / 2) {
+    val u = radius / 16f
+    val p = Path().apply {
+        moveTo(1f, -15f); cubicTo(9f, -15f, 16f, -8f, 15f, 1f); cubicTo(14f, 9f, 9f, 14f, 1f, 15f)
+        cubicTo(-7f, 16f, -15f, 10f, -15f, 1f); cubicTo(-15f, -6f, -9f, -14f, 1f, -15f); close()
+    }
+    rotate(turn, centre) { scale(scale * u, scale * u, centre) { translate(centre.x, centre.y) { drawPath(p, color) } } }
+}
+
+private inline fun DrawScope.translate(x: Float, y: Float, block: DrawScope.() -> Unit) { drawContext.transform.translate(x, y); block(); drawContext.transform.translate(-x, -y) }
+
+/** One line of a list: a name, a smaller line under it, and an amount at the right edge. */
+@Composable
+fun ItemRow(
+    title: String, sub: String = "", amount: String = "", modifier: Modifier = Modifier, dot: Color? = null, dotScale: Float = 0.62f,
+    icon: (@Composable () -> Unit)? = null, more: Boolean = false, onClick: (() -> Unit)? = null, trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val say = listOf(title, sub, amount).filter { it.isNotEmpty() }.joinToString(", ")
+    val base = modifier.fillMaxWidth().heightIn(min = 58.dp)
+    Row((if (onClick != null) base.press(say, onClick = onClick) else base).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (dot != null) Blot(dot, scale = dotScale, turn = title.length * 41f)
+        icon?.invoke()
+        Column(Modifier.weight(1f)) {
+            T(title, Type.rowName, maxLines = 2)
+            if (sub.isNotEmpty()) T(sub, Type.hint)
+        }
+        if (amount.isNotEmpty()) T(amount, Type.amount, maxLines = 1)
+        trailing?.invoke(this)
+        if (more) Chevron()
+    }
+}
+
+@Composable
+fun Chevron(color: Color = Color(0xFF7B808D)) = Canvas(Modifier.size(20.dp)) {
+    val w = 2.4.dp.toPx()
+    drawLine(color, Offset(size.width * .38f, size.height * .22f), Offset(size.width * .68f, size.height * .5f), w, StrokeCap.Round)
+    drawLine(color, Offset(size.width * .68f, size.height * .5f), Offset(size.width * .38f, size.height * .78f), w, StrokeCap.Round)
+}
+
+/** A name on the left and a figure on the right, as in "Income ... ₹1,20,000". */
+@Composable
+fun KeyValue(key: String, value: String, strong: Boolean = false, total: Boolean = false, onClick: (() -> Unit)? = null) {
+    val line = onGround()
+    var m = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+    if (total) m = m.padding(top = 8.dp).drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
+    if (onClick != null) m = m.press(onClick = onClick)
+    Row(m.padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        T(key, if (total) Type.rowName else Type.body, Modifier.weight(1f))
+        T(value, if (strong || total) Type.amount else Type.label)
+    }
+}
+
+/** Rounded choices where one is picked, such as categories or "Bank, Card, Wallet". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <V> Pills(options: List<Pair<V, String>>, picked: V?, modifier: Modifier = Modifier, scroll: Boolean = false, dots: ((V) -> Color?)? = null, onPick: (V) -> Unit) {
+    val content: @Composable () -> Unit = {
+        for ((value, text) in options) {
+            val on = value == picked
+            val dark = LocalDark.current
+            val ground = when { on && dark -> Color.White; on -> Ink.ink; else -> wellOnGround() }
+            Row(
+                Modifier.press(onClick = { onPick(value) }).semantics { selected = on }.heightIn(min = 48.dp).padding(vertical = 2.dp)
+                    .background(ground, PouredSmall).padding(start = if (dots?.invoke(value) != null) 7.dp else 16.dp, end = 16.dp).heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                dots?.invoke(value)?.let { Blot(it, 30.dp, 0.55f, text.length * 41f) }
+                BasicText(text, style = Type.label.copy(color = when { on && dark -> Ink.ink; on -> Color.White; dark -> Color.White; else -> Ink.ink }), maxLines = 1)
+            }
+        }
+    }
+    if (scroll) Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    else FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+}
+
+/** Two choices side by side where one is always picked, such as "By type, By place". */
+@Composable
+fun <V> Pair2(options: List<Pair<V, String>>, picked: V, onPick: (V) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp).background(wellOnGround(), RoundedCornerShape(26.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((value, text) in options) {
+            val on = value == picked
+            Box(
+                Modifier.weight(1f).press(onClick = { onPick(value) }).semantics { selected = on }.heightIn(min = 48.dp).background(if (on) Ink.ink else Color.Transparent, RoundedCornerShape(23.dp)),
+                contentAlignment = Alignment.Center,
+            ) { BasicText(text, style = Type.label.copy(color = if (on) Color.White else onGround())) }
+        }
+    }
+}
+
+/** A switch with its words. The whole line is the target. */
+@Composable
+fun Toggle(text: String, on: Boolean, sub: String = "", onChange: (Boolean) -> Unit) {
+    val knob by animateDpAsState(if (on) 26.dp else 4.dp, landing(), label = "knob")
+    val offColour = if (LocalDark.current) Color(0x47FFFFFF) else Ink.off
+    Row(
+        Modifier.fillMaxWidth().press(role = Role.Switch, onClick = { onChange(!on) }).semantics(mergeDescendants = true) { stateDescription = if (on) "On" else "Off" }.heightIn(min = 54.dp).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            T(text, Type.label)
+            if (sub.isNotEmpty()) T(sub, Type.hint)
+        }
+        Box(Modifier.size(54.dp, 32.dp).background(if (on) Ink.green else offColour, CircleShape)) {
+            Box(Modifier.offset(x = knob, y = 4.dp).size(24.dp).background(Color.White, CircleShape))
+        }
+    }
+}
+
+/** A rupee amount typed with the number keys. [value] holds digits only. */
+@Composable
+fun MoneyField(value: String, label: String, modifier: Modifier = Modifier, small: Boolean = false, onChange: (String) -> Unit) {
+    val style = if (small) Type.money.copy(fontSize = 24.sp, lineHeight = 28.sp) else Type.money
+    val line = onGround()
+    var focused by remember { mutableStateOf(false) }
+    val edge = if (focused) goOnGround() else line
+    Row(modifier.fillMaxWidth().drawBehind { drawLine(edge, Offset(0f, size.height), Offset(size.width, size.height), 3.dp.toPx()) }, verticalAlignment = Alignment.Bottom) {
+        T("₹", style)
+        val shown = value.toLongOrNull()?.let(::grouped) ?: ""
+        BasicTextField(
+            // The caret always sits at the end, so the commas that appear while typing never move it.
+            value = TextFieldValue(shown, TextRange(shown.length)),
+            onValueChange = { typed -> onChange(typed.text.filter(Char::isDigit).trimStart('0').take(8)) },
+            modifier = Modifier.weight(1f).heightIn(min = 54.dp).padding(start = 3.dp).semantics { contentDescription = label }
+                .onFocusChanged { focused = it.isFocused },
+            textStyle = style.copy(color = line), singleLine = true, cursorBrush = SolidColor(goOnGround()),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) T("0", style, color = Color(0xFF8D919C)); inner() } },
+        )
+    }
+}
+
+/** One line of text, such as a name or a search. */
+@Composable
+fun TextInput(value: String, placeholder: String, modifier: Modifier = Modifier, label: String = placeholder, search: Boolean = false, onChange: (String) -> Unit) {
+    val ink = onGround()
+    BasicTextField(
+        value = value, onValueChange = { onChange(it.take(60)) },
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).background(wellOnGround(), Poured).padding(horizontal = 18.dp).semantics { contentDescription = label },
+        textStyle = Type.body.copy(fontSize = 18.sp, color = ink), singleLine = true, cursorBrush = SolidColor(goOnGround()),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = if (search) ImeAction.Search else ImeAction.Done),
+        decorationBox = { inner -> Box(Modifier.heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) T(placeholder, Type.body.copy(fontSize = 18.sp), color = softOnGround()); inner() } },
+    )
+}
+
+/** The liquid slider: ink fills the track up to the thumb, which swells while it is held. */
+@Composable
+fun FlowSlider(value: Float, max: Float, step: Float, label: String, modifier: Modifier = Modifier, valueText: String = "", onChange: (Float) -> Unit) {
+    val ink = onGround()
+    val track = if (LocalDark.current) Color(0x3DFFFFFF) else Color(0xFFDCDFE6)
+    var held by remember { mutableStateOf(false) }
+    val swell by animateFloatAsState(if (held) 1.35f else 1f, landing(), label = "thumb")
+    val shown by animateFloatAsState(if (max > 0) (value / max).coerceIn(0f, 1f) else 0f, if (held) androidx.compose.animation.core.snap() else landing(), label = "fill")
+    val change by rememberUpdatedState(onChange)
+    fun at(x: Float, width: Float): Float {
+        val raw = (x / width).coerceIn(0f, 1f) * max
+        return (Math.round(raw / step) * step).coerceIn(0f, max)
+    }
+    Canvas(
+        modifier.fillMaxWidth().height(48.dp)
+            .semantics {
+                contentDescription = label
+                if (valueText.isNotEmpty()) stateDescription = valueText
+                progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..max.coerceAtLeast(0.0001f))
+                setProgress { v -> change((Math.round(v / step) * step).coerceIn(0f, max)); true }
+            }
+            .pointerInput(max, step) { detectTapGestures(onPress = { held = true; change(at(it.x, size.width.toFloat())); tryAwaitRelease(); held = false }) }
+            .pointerInput(max, step) {
+                detectHorizontalDragGestures(onDragStart = { held = true }, onDragEnd = { held = false }, onDragCancel = { held = false }) { c, _ -> change(at(c.position.x, size.width.toFloat())) }
+            },
+    ) {
+        val y = size.height / 2
+        val r = 13.dp.toPx()
+        val x = r + (size.width - 2 * r) * shown
+        drawLine(track, Offset(r, y), Offset(size.width - r, y), 6.dp.toPx(), StrokeCap.Round)
+        if (shown > 0f) drawLine(ink, Offset(r, y), Offset(x, y), 10.dp.toPx(), StrokeCap.Round)
+        blot(ink, swell, shown * 240f, Offset(x, y), r)
+    }
+}
+
+/** A thick bar that fills with ink, for "kept aside so far". */
+@Composable
+fun FillBar(share: Float, color: Color = Ink.ink, modifier: Modifier = Modifier) {
+    val s by animateFloatAsState(share.coerceIn(0f, 1f), landing(), label = "bar")
+    val well = wellOnGround()
+    Canvas(modifier.fillMaxWidth().padding(vertical = 8.dp).height(30.dp).clip(RoundedCornerShape(16.dp))) {
+        drawRect(well)
+        if (s > 0f) drawRoundRect(color, size = Size(size.width * s, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+    }
+}
+
+/** A grey box that sets a question or a note apart from the list around it. */
+@Composable
+fun NoteBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().padding(top = 12.dp).background(wellOnGround(), Soft).padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 15.dp), content = content)
+
+/** A warning band across the screen, with one thing to do about it. */
+@Composable
+fun Tell(title: String, text: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Ink.tell, Soft).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) { BasicText(title, style = Type.label); BasicText(text, style = Type.body.copy(lineHeight = 21.sp)) }
+        CompositionLocalProvider(LocalDark provides false) { SideButton(action, onClick = onClick) }
+    }
+}
+
+/** Answers to a question, two to a line. */
+@Composable
+fun Choices(options: List<String>, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    val ground = if (LocalDark.current) Ink.wellOnInk else Color.White
+    Column(modifier.padding(top = 11.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        options.chunked(2).forEachIndexed { r, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                pair.forEachIndexed { i, text ->
+                    Box(Modifier.weight(1f).press(onClick = { onPick(r * 2 + i) }).heightIn(min = 52.dp).background(ground, if (i == 0) Poured else PouredSmall).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        T(text, Type.label, align = TextAlign.Center)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Numbered steps, such as the ones for a phone's battery settings. */
+@Composable
+fun Steps(steps: List<Pair<String, String>>) = Column(Modifier.padding(top = 8.dp, bottom = 14.dp)) {
+    steps.forEachIndexed { i, (title, detail) ->
+        Row(Modifier.padding(vertical = 9.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            T("${i + 1}.", Type.label, Modifier.width(22.dp))
+            Column { T(title, Type.label.copy(fontWeight = Type.h2.fontWeight)); if (detail.isNotEmpty()) T(detail, Type.hint) }
+        }
+    }
+}
+
+/** A heading that opens and closes what is under it. */
+@Composable
+fun Fold(title: String, open: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var isOpen by rememberSaveable(title) { mutableStateOf(open) }
+    val turn by animateFloatAsState(if (isOpen) 180f else 0f, landing(), label = "fold")
+    val line = if (LocalDark.current) Color(0x2BFFFFFF) else Ink.line
+    Column(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
+        Row(Modifier.fillMaxWidth().press(onClick = { isOpen = !isOpen }).semantics { stateDescription = if (isOpen) "Open" else "Closed" }.heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(title, Type.label, Modifier.weight(1f))
+            Box(Modifier.graphicsLayer { rotationZ = turn + 90f }) { Chevron(onGround()) }
+        }
+        AnimatedVisibility(isOpen, enter = expandVertically(), exit = shrinkVertically()) { Column(Modifier.padding(bottom = 12.dp), content = content) }
+    }
+}
+
+/** The slow beating blot shown while something is being read. */
+@Composable
+fun Waiting(text: String) {
+    val beat = remember { Animatable(1f) }
+    val calm = LocalCalm.current
+    LaunchedEffect(calm) { if (!calm) while (true) { beat.animateTo(0.72f, androidx.compose.animation.core.tween(900)); beat.animateTo(1f, androidx.compose.animation.core.tween(900)) } }
+    Column(Modifier.fillMaxWidth().padding(top = 34.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val ink = onGround()
+        Canvas(Modifier.size(46.dp)) { blot(ink, beat.value, (1f - beat.value) * 140f) }
+        Gap(14.dp)
+        T(text, Type.label, color = softOnGround())
+    }
+}
+
+/** Shows [content] in the light colours, whatever the surroundings. */
+@Composable fun OnPaper(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides false, content = content)
+@Composable fun OnInk(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides true, content = content)

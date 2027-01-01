@@ -1,8 +1,14 @@
-import com.android.build.api.artifact.SingleArtifact
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// The owner's own signing key, if they have given one: see README, "Signing".
+val signing = Properties().apply {
+    val file = rootProject.file("signing/keystore.properties")
+    if (file.exists()) file.inputStream().use(::load)
 }
 
 android {
@@ -14,20 +20,28 @@ android {
         applicationId = "kere.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2-step1"
+        versionCode = 3
+        versionName = "1.0"
+    }
+    signingConfigs {
+        if (signing.isNotEmpty()) create("owner") {
+            storeFile = rootProject.file("signing/${signing.getProperty("storeFile")}")
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Installed by hand on one phone, so the debug key is enough for the sample.
-            signingConfig = signingConfigs["debug"]
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("owner") ?: signingConfigs["debug"]
         }
     }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    sourceSets["test"].kotlin.srcDir("../money/src/fixtures/kotlin")
 }
 
 kotlin {
@@ -36,36 +50,17 @@ kotlin {
 
 dependencies {
     implementation(project(":money"))
+    implementation(project(":capture"))
+    implementation(project(":importer"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     debugImplementation(libs.compose.ui.test.manifest)
-}
-
-/** Fails the build if any library adds the INTERNET permission to the finished app. */
-abstract class CheckNoInternet : DefaultTask() {
-    @get:InputFile
-    abstract val manifest: RegularFileProperty
-
-    @TaskAction
-    fun check() {
-        val text = manifest.get().asFile.readText()
-        if ("android.permission.INTERNET" in text) throw GradleException("Kere must not ask for INTERNET permission.")
-    }
-}
-
-androidComponents {
-    onVariants { variant ->
-        val check = tasks.register<CheckNoInternet>("check${variant.name.replaceFirstChar(Char::uppercase)}NoInternet") {
-            manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
-        }
-        tasks.named("check") { dependsOn(check) }
-        tasks.matching { it.name == "assemble${variant.name.replaceFirstChar(Char::uppercase)}" }.configureEach { dependsOn(check) }
-    }
 }
