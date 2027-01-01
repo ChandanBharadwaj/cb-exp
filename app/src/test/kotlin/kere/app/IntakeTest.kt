@@ -108,7 +108,7 @@ class IntakeTest {
     @Test fun `money in asks what it is, and an unknown payee asks what it was for`() {
         var s = Sample.store.take(phonepe, "PhonePe", "Ravi K paid you ₹1,200.00").store
         assertEquals(left, s.monthState(today).roomPaise)
-        s = s.take(phonepe, "PhonePe", "Paid ₹4,200 to Suresh Babu", noon + 60_000).store
+        s = s.take(phonepe, "PhonePe", "Paid ₹5,200 to Suresh Babu", noon + 60_000).store
         assertEquals(listOf(QuestionType.MONEY_IN, QuestionType.UNKNOWN_PAYEE), s.openQuestions().map { it.type })
     }
 
@@ -126,5 +126,11 @@ class IntakeTest {
         val s = Sample.store.take(phonepe, "PhonePe", "Paid ₹250 to Ramesh Kirana", feb).store
         assertEquals(7, s.billMonths.count { it.month == "2027-02" })
         assertEquals(4_000_00, s.contributions.single { it.month == "2027-02" }.paise)
+    }
+
+    @Test fun `a payment that could be a bill asks before it is treated as one`() {
+        val s = Sample.store.take(phonepe, "PhonePe", "Paid ₹3,600 to Suresh Babu").store
+        assertEquals(QuestionType.BILL_MAYBE, s.openQuestions().single().type)
+        assertEquals("it counts as spending until the owner says it is the bill", left - 3_600_00, s.monthState(today).roomPaise)
     }
 }

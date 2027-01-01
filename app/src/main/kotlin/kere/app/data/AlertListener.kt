@@ -45,14 +45,18 @@ class AlertListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.filterIsInstance<Bundle>().orEmpty()
         if (messages.isNotEmpty()) {
-            // Only the newest message is new: the earlier ones were read when they arrived.
-            val last = messages.last()
-            val text = last.getCharSequence("text")?.toString().orEmpty()
-            val sender = last.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() } ?: extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: title
-            if (text.isBlank()) return emptyList()
-            return listOf(RawAlert(sbn.packageName, sender, text, last.getLong("time", sbn.postTime).takeIf { it > 0 } ?: sbn.postTime, sbn.key, fromMessageList = true))
+            // Earlier messages come again with each new one. Their fingerprints are known, so they are skipped.
+            val group = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: title
+            return messages.mapNotNull { message ->
+                val text = message.getCharSequence("text")?.toString().orEmpty()
+                val sender = message.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() } ?: group
+                if (text.isBlank()) null
+                else RawAlert(sbn.packageName, sender, text, message.getLong("time").takeIf { it > 0 } ?: sbn.postTime, sbn.key, fromMessageList = true)
+            }
         }
-        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        val short = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val text = if (big.length >= short.length) big else short
         if (text.isBlank() && title.isBlank()) return emptyList()
         return listOf(RawAlert(sbn.packageName, title, text, sbn.postTime, sbn.key))
     }

@@ -22,7 +22,6 @@ import kere.money.monthState
 import kere.money.setPlan
 import kere.money.ym
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -97,11 +96,11 @@ class ImportFlowTest {
     }
 
     @Test fun `the export reads back as the same payments, and the template adds nothing`() {
-        val rowsBack = (readSheet(Sample.store.exportXlsx(withPlaces = false), Sample.today) as SheetReading.Rows).rows
-        assertEquals(Sample.store.payments.size, rowsBack.size)
-        assertEquals(Sample.store.payments.sumOf { it.paise }, rowsBack.sumOf { it.paise })
-        assertEquals(setOf(""), rowsBack.map { it.account }.toSet().ifEmpty { setOf("") }.let { if (it.all(String::isEmpty)) setOf("") else it })
-        assertTrue((readSheet(templateXlsx(Sample.today), Sample.today) as SheetReading.Rows).rows.isEmpty())
-        assertNull(Sample.store.payments.firstOrNull { it.accountId != null })
+        val hdfc = recorded.accounts[0].id
+        val all = recorded.copy(payments = recorded.payments.map { it.copy(accountId = it.accountId ?: hdfc) })
+        val back = (readSheet(all.exportXlsx(withPlaces = false), today) as SheetReading.Rows).rows
+        assertEquals(all.payments.map { Triple(it.date, it.payee, it.paise) }, back.map { Triple(it.date, it.description, it.paise) })
+        assertEquals(listOf("HDFC 1234", "HDFC 1234", "ICICI 9876", "HDFC 1234"), back.map { it.account })
+        assertTrue((readSheet(templateXlsx(today), today) as SheetReading.Rows).rows.isEmpty())
     }
 }
