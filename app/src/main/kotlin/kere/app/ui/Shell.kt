@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -103,16 +104,22 @@ fun KereApp(m: KereModel) {
     val calm = m.store.settings.lessMovement || reducedBySystem()
     CompositionLocalProvider(LocalCalm provides calm, LocalDark provides false) {
         Box(Modifier.fillMaxSize().background(Ink.paper)) {
-            Column(Modifier.fillMaxSize()) {
-                Stage(m)
-                Box(Modifier.weight(1f)) {
-                    Tabs(m)
-                    PanelHost(m)
+            // What lies under a full screen is not read out or reached by a screen reader.
+            val hidden = Modifier.clearAndSetSemantics { }
+            Box(Modifier.fillMaxSize().then(if (m.locked) hidden else Modifier)) {
+                Column(Modifier.fillMaxSize().then(if (m.pages.isNotEmpty() || m.map != null) hidden else Modifier)) {
+                    Stage(m)
+                    Box(Modifier.weight(1f)) {
+                        Tabs(m)
+                        PanelHost(m)
+                    }
                 }
+                Box(if (m.pages.isNotEmpty()) hidden else Modifier) {
+                    AnimatedVisibility(m.map != null, enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f), exit = fadeOut(tween(160))) { m.map?.let { MapScreen(m, it) } }
+                }
+                PageHost(m)
+                ToastHost(m)
             }
-            AnimatedVisibility(m.map != null, enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f), exit = fadeOut(tween(160))) { m.map?.let { MapScreen(m, it) } }
-            PageHost(m)
-            ToastHost(m)
             if (m.locked) LockScreen(m)
         }
     }

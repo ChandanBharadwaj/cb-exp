@@ -429,7 +429,7 @@ private fun Arrived(m: KereModel, alert: AlertRecord) {
         Hint(from)
         T(alert.body.ifBlank { "No text was kept." }, Type.label)
         if (alert.reason.isNotEmpty()) Hint(alert.reason)
-        Hint(if (alert.result == AlertResult.REVIEW) "Kere is not sure this is a payment. It waits in Settings, under Alerts to check." else "Kere left this one out.")
+        Hint(if (alert.result == AlertResult.REVIEW) "It is not counted yet. It waits in Settings, under Alerts to check." else "Kere left this one out.")
     }
 }
 
