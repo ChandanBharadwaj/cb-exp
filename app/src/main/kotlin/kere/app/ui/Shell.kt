@@ -153,7 +153,7 @@ private fun Stage(m: KereModel) {
                 val fit = (constraints.maxWidth / wide.toFloat().coerceAtLeast(1f)).coerceAtMost(1f)
                 BasicText(rupees, style = style.copy(fontSize = numberSize * fit, lineHeight = numberSize * fit * 1.22f), maxLines = 1, softWrap = false)
             }
-            AnimatedContent(head.text, Modifier.height(22.dp * grow).graphicsLayer { translationY = -1.dp.toPx() }, transitionSpec = { (fadeIn(tween(220)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(90)) }, label = "under") { BasicText(it, style = underStyle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            AnimatedContent(head.text, Modifier.fillMaxWidth().height(22.dp * grow).graphicsLayer { translationY = -1.dp.toPx() }, transitionSpec = { (fadeIn(tween(220)) + slideInVertically { it / 3 }) togetherWith fadeOut(tween(90)) }, label = "under") { BasicText(it, style = underStyle, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(12.sp, underStyle.fontSize, 1.sp)) }
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 34.dp).size(48.dp).press("Settings") { m.open("app-settings") }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(27.dp)) { gear(Ink.ink) }
@@ -228,7 +228,9 @@ private fun NavBar(modifier: Modifier, at: Float, current: Tab, onTab: (Tab) -> 
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Canvas(Modifier.size(25.dp).graphicsLayer { translationY = -7.dp.toPx() * lift; scaleX = 1f + 0.14f * lift; scaleY = 1f + 0.14f * lift }) { tabIcon(tab) }
-                        BasicText(tab.label, style = Type.nav, maxLines = 1)
+                        // The bar has a fixed width for each name, so the names grow only a little with the phone's text size.
+                        val navSize = with(androidx.compose.ui.platform.LocalDensity.current) { (Type.nav.fontSize.value.dp * fontScale.coerceAtMost(1.12f)).toSp() }
+                        BasicText(tab.label, style = Type.nav.copy(fontSize = navSize), maxLines = 1, softWrap = false)
                     }
                 }
             }

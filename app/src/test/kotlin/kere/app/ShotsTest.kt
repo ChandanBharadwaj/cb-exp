@@ -33,6 +33,8 @@ class ShotsTest {
         if (System.getProperty("store") == "rich") { store = Rich.store; device.tiles = Rich::tile }
         val m = modelOf(store, device)
         // Some screens have an animation that never ends, so the clock is moved by hand.
+        // -Dscreen=small draws a small phone with large text, the hardest case for fitting things in.
+        if (System.getProperty("screen") == "small") { org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-xhdpi"); org.robolectric.RuntimeEnvironment.setFontScale(1.3f) }
         compose.mainClock.autoAdvance = false
         compose.show(m)
         for (name in wanted) {
