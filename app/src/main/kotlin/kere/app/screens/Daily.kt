@@ -419,13 +419,24 @@ private fun FestivalPage(m: KereModel, id: Long?) {
     var target by rememberSaveable(f.targetPaise) { mutableStateOf(digitsOf(f.targetPaise)) }
     var share by rememberSaveable(line?.sharePaise) { mutableStateOf(digitsOf(line?.sharePaise ?: 0)) }
 
+    // Calendars differ on festival dates, so the owner can put in the one their family follows.
+    val was = f.date
+    var day by rememberSaveable(f.date) { mutableStateOf(was.dayOfMonth.toString()) }
+    var month by rememberSaveable(f.date) { mutableStateOf(was.monthValue.toString()) }
+    var year by rememberSaveable(f.date) { mutableStateOf(was.year.toString()) }
+    var problem by rememberSaveable { mutableStateOf("") }
+
     fun save() {
         val aim = paiseOf(target)
         val typedShare = paiseOf(share).takeIf { aim > 0 && line != null && it != line.sharePaise }
+        val date = runCatching { LocalDate.of(year.toInt(), month.toInt(), day.toInt()) }.getOrNull()
+        if (date == null) { problem = "That date does not exist."; return }
+        if (date < m.today) { problem = "That date has passed."; return }
+        val moved = date != f.date
         m.back()
-        m.change(if (aim > 0) "${f.name}: ${rupees(aim)}" else "${f.name} has no target") {
-            // A new target works out this month's share again. A share the owner typed wins over that.
-            val saved = if (aim != f.targetPaise) saveFestival(f.id, f.name, f.date, aim, true, m.today) else this
+        m.change(if (aim > 0) "${f.name}: ${rupees(aim)}" else if (moved) "${f.name} moved" else "${f.name} has no target") {
+            // A new target or date works out this month's share again. A share the owner typed wins over that.
+            val saved = if (aim != f.targetPaise || moved) saveFestival(f.id, f.name, date, aim, true, m.today) else this
             if (typedShare != null) saved.setShare(f.id, m.today.ym, typedShare) else saved
         }
     }
@@ -452,6 +463,15 @@ private fun FestivalPage(m: KereModel, id: Long?) {
                     KeyValue("Months to go", count(line.monthsLeft, "month"))
                     KeyValue("Spent on it so far", rupees(line.spentPaise))
                 }
+                Fold("Change the date") {
+                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        PlainField(day, "Day", Modifier.weight(1f), max = 2, keyboard = KeyboardType.Number) { day = it; problem = "" }
+                        PlainField(month, "Month", Modifier.weight(1f), label = "Month, as a number", max = 2, keyboard = KeyboardType.Number) { month = it; problem = "" }
+                        PlainField(year, "Year", Modifier.weight(1.3f), max = 4, keyboard = KeyboardType.Number) { year = it; problem = "" }
+                    }
+                    Hint("Day, month and year, as numbers.", Modifier.padding(top = 4.dp))
+                }
+                if (problem.isNotEmpty()) ProblemText(problem)
             }
         }
     }

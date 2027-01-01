@@ -169,6 +169,18 @@ class FlowTest {
         assertEquals("welcome", m.pages.last().id)
     }
 
+    @Test fun moveFestivalDate() {
+        val m = modelOf(Sample.store); start(m)
+        val ugadi = m.store.festivals.first { it.name == "Ugadi" }
+        compose.runOnUiThread { m.open("festival", ugadi.id.toString()) }; settle()
+        tap("Change the date")
+        type("Day", "31"); type("Month, as a number", "2"); tap("Save")
+        sees("That date does not exist.")
+        type("Day", "8"); type("Month, as a number", "4"); tap("Save")
+        assertEquals(java.time.LocalDate.of(2027, 4, 8), m.store.festival(ugadi.id)!!.date)
+        assertEquals("The share is still spread over the same three months", 16_700_00, m.month.roomPaise)
+    }
+
     /** Waits for work that runs off the main thread, such as reading a file. */
     private fun until(what: String, done: () -> Boolean) {
         repeat(100) { if (done()) return; Thread.sleep(50); settle() }

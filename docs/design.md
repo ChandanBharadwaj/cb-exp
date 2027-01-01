@@ -66,9 +66,34 @@ The map draws standard map pictures (tiles) from the address in Settings, Places
 OpenStreetMap's. Pictures are kept on the phone for 30 days. A map service that needs a key can be used by putting
 the key in that address. The spending list by place never depends on the map or on a connection.
 
+## How it is tested
+
+Nothing in the app ships with sample data. The tests bring their own: `money/src/fixtures` holds a made-up January,
+and `app/src/test/.../Rich.kt` adds places, a finished December and a sheet to upload.
+
+- `money`, `capture`, `importer`: plain unit tests of the rules, the alert formats and the sheet reader.
+- `app`, `FlowTest`: the real screens, tapped and typed into as the owner would, under Robolectric. Setup from
+  nothing, adding cash and undoing it, changing a category, paying a bill, answering a question, an alert arriving
+  while the app is open, moving a festival, uploading a sheet and undoing it, backup and restore, deleting everything.
+- `app`, `ShotsTest`: draws any screen to `app/build/shots` so it can be looked at:
+  `./gradlew :app:testDebugUnitTest --tests kere.app.ShotsTest -Dshots=home,map,month-end -Dstore=rich`.
+
+The alert formats in `capture` were written from memory of what ICICI, SBI, Axis, PhonePe and Google Pay send.
+They need checking against the owner's real alerts. An alert Kere cannot read waits under "Alerts to check" and
+can be added by hand, so a wrong format loses nothing.
+
+## Differences from the spec
+
+- Storage is one file, not Room (see "One record, one file").
+- "Spent so far this month", given during setup, is dated the 1st so that it does not count against today.
+- A statement line such as `UPI/ZEPTO/6365…` is shortened to the payee's name (`Zepto`) when a sheet is uploaded.
+- The dates for a statement's opening and closing balance are taken from the rows of the sheet.
+
 ## Not built yet
 
 - Asking the owner about possible transfers that an upload could not pair with certainty. They are counted and shown.
 - The salary question ("Salary was ₹1,18,000. Update this month's income?"). A salary credit is recognised and not counted twice.
 - Asking for next year's festival dates each 1 December. Dates can be edited and events added at any time.
+- Removing the "Spent before Kere" entry by itself when an uploaded sheet covers those days. It can be deleted by hand.
+- Setting a question aside by hand. A question moves to "Set aside" by itself after 7 days.
 - Sound. The app is silent; vibration on changes can be turned off.
