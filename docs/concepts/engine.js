@@ -58,17 +58,21 @@ const HEAD = x => [
 ];
 const LAYERS = ["Now", "Spending", "Bills", "Months"];
 
+// Every phone shares one renderer and copies its picture out, because phones allow only a few at once.
+let shared = null;
+const renderer = () => { if (shared) return shared; const r = shared = new T.WebGLRenderer({ antialias: true });
+  r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.LinearToneMapping; r.localClippingEnabled = true; return r; };
+
 class Stage {
   constructor(el, make) {
     this.el = el; this.t = this.to = 0; this.extra = 0; this.labels = [];
     el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="labels"></div><div class="head" aria-live="polite"><b></b><span></span><small></small></div>
       <div class="tabs" role="tablist">${LAYERS.map((l, i) => `<button role="tab" data-i="${i}">${l}</button>`).join("")}</div>
       <button class="pay">Spend ₹500</button>`;
-    this.r = new T.WebGLRenderer({ canvas: el.querySelector("canvas"), antialias: true });
-    this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFSoftShadowMap; this.r.toneMapping = T.LinearToneMapping;
+    this.r = renderer(); this.cv = el.querySelector("canvas"); this.pen = this.cv.getContext("2d");
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(30, 0.5, 0.1, 200);
     this.def = make(this);
-    this.r.toneMappingExposure = this.def.exposure || 0.95; this.scene.background = new T.Color(this.def.ground);
+    this.scene.background = new T.Color(this.def.ground); if (this.def.fog) this.scene.fog = new T.Fog(this.def.ground, ...this.def.fog);
     this.room(this.def.room || 1);
     const sun = this.sun = new T.DirectionalLight(this.def.sunColour || "#fff", this.def.sun ?? 2.2); sun.castShadow = true; this.scene.add(new T.HemisphereLight("#ffffff", this.def.under || "#c9ccd0", this.def.soft ?? 0.5));
     const k = this.def.shadow || 9; Object.assign(sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 1, far: 60 });
@@ -87,7 +91,7 @@ class Stage {
   go(i) { this.to = i; }
   size() {
     const w = this.el.clientWidth, h = this.el.clientHeight; this.w = w; this.h = h;
-    this.r.setPixelRatio(Math.min(2, devicePixelRatio)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    const q = Math.min(2, devicePixelRatio); this.cv.width = Math.round(w * q); this.cv.height = Math.round(h * q); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   /** Soft panels of light around the scene, for reflections. */
   room(power) {
@@ -123,7 +127,8 @@ class Stage {
     this.cam.position.set(at[0] + dir.x + sway, at[1] + dir.y, at[2] + dir.z); this.cam.lookAt(...at);
     const sd = this.def.sunFrom || [-6, 12, 8]; this.sun.position.set(at[0] + sd[0], at[1] + sd[1], at[2] + sd[2]); this.sun.target.position.set(...at);
     this.def.update(t, dt, calm ? 0 : time); this.head(Math.round(t)); this.el.classList.toggle("deep", t > 0.3);
-    this.r.render(this.scene, this.cam);
+    const { width, height } = this.cv, c = this.r.domElement; if (!width) return; if (c.width !== width || c.height !== height) { this.r.setPixelRatio(1); this.r.setSize(width, height, false); }
+    this.r.toneMappingExposure = this.def.exposure || 0.95; this.r.render(this.scene, this.cam); this.pen.drawImage(c, 0, 0);
     const p = v3(), boxes = [], top = this.h * 0.225, low = this.h - 84;
     for (const l of this.labels) {
       const o = clamp(1 - Math.abs(t - l.layer) * 3.2); l.d.style.opacity = o; l.d.style.visibility = o ? "visible" : "hidden"; if (!o) continue;
